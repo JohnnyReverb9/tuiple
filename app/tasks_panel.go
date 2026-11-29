@@ -50,11 +50,17 @@ func (m *Model) handleTaskMsg(msg tea.Msg) (tea.Cmd, bool) {
 		return tasks.Next(msg), true
 	case tasks.FinishedMsg:
 		m.tasks.Apply(msg)
-		if msg.Then == nil {
-			return nil, true
+		var cmds []tea.Cmd
+		// A long job gets a system notification: by the time it ends you
+		// are likely looking at something else.
+		if t, ok := m.tasks.Get(msg.ID); ok {
+			cmds = append(cmds, tasks.Notify(t))
 		}
-		then := msg.Then
-		return func() tea.Msg { return then }, true
+		if msg.Then != nil {
+			then := msg.Then
+			cmds = append(cmds, func() tea.Msg { return then })
+		}
+		return tea.Batch(cmds...), true
 	case tasksTickMsg:
 		// Keep ticking while something runs, and once more after the
 		// last one ends so its "done" mark is drawn and later cleared.
@@ -89,8 +95,11 @@ func (m Model) tasksIndicator() string {
 		return strings.Join(parts, " ")
 	}
 	if t, ok := m.tasks.LastFinished(); ok && time.Since(t.Ended) < finishedShownFor {
-		if t.State == tasks.Failed {
+		switch t.State {
+		case tasks.Failed:
 			return theme.ErrorMsg.Render("✗ " + t.Title + " failed")
+		case tasks.Cancelled:
+			return theme.Dim.Render("■ " + t.Title + " stopped")
 		}
 		return lipgloss.NewStyle().Foreground(theme.AccentGreen).Render("✓ " + t.Title)
 	}
@@ -136,13 +145,17 @@ func (p tasksPanel) selected(all []tasks.Task) (tasks.Task, bool) {
 	return all[p.cursor], true
 }
 
-func (p tasksPanel) Update(msg tea.Msg, board tasks.Board) (tasksPanel, tea.Cmd) {
+func (p tasksPanel) Update(msg tea.Msg, board *tasks.Board) (tasksPanel, tea.Cmd) {
 	all := board.All()
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "esc", "&", "q":
 			p.Stop()
+		case "x", "delete", "backspace":
+			if t, ok := p.selected(all); ok {
+				board.Cancel(t.ID)
+			}
 		case "up", "k":
 			p.cursor--
 		case "down", "j":
@@ -203,7 +216,11 @@ func (p tasksPanel) View(board tasks.Board) string {
 	for len(lines) < p.height-3 {
 		lines = append(lines, padLine("", w))
 	}
-	lines = append(lines, padLine(theme.Dim.Render(" ↑ ↓ choose  ·  Esc or & close"), w))
+	hint := " ↑ ↓ choose  ·  Esc or & close"
+	if t, ok := p.selected(all); ok && t.State == tasks.Running && t.Cancellable {
+		hint = " ↑ ↓ choose  ·  x stop this task  ·  Esc or & close"
+	}
+	lines = append(lines, padLine(theme.Dim.Render(hint), w))
 
 	return lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -227,6 +244,9 @@ func (p tasksPanel) renderRow(t tasks.Task, cursor bool, w int) string {
 	case tasks.Failed:
 		icon = theme.ErrorMsg.Render("✗")
 		state = theme.ErrorMsg.Render(truncateName(t.Summary, 40))
+	case tasks.Cancelled:
+		icon = theme.Dim.Render("■")
+		state = theme.Dim.Render(truncateName(t.Summary, 40))
 	}
 	when := theme.Dim.Render(formatElapsed(t.Elapsed()))
 	line := fmt.Sprintf(" %s %-28s %6s  %s", icon, truncateName(t.Title, 28), when, state)

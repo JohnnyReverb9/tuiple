@@ -76,6 +76,7 @@ type FileInfo struct {
 	ItemsDesc string   // dir only: "14 · 3 folders, 11 files"
 	Created   string   // creation time, where the system records it
 	Link      string   // symlink target
+	Tags      string   // Finder tags, comma-separated
 	Details   []Detail // what only this type of file has: lines, pages, duration…
 }
 
@@ -717,6 +718,9 @@ func infoRows(info FileInfo, git string) []Detail {
 	if info.Link != "" {
 		rows = append(rows, Detail{"Link", "→ " + info.Link})
 	}
+	if info.Tags != "" {
+		rows = append(rows, Detail{"Tags", info.Tags})
+	}
 	if git != "" {
 		rows = append(rows, Detail{"Git", gitLabel(git)})
 	}
@@ -764,6 +768,11 @@ func baseInfo(entry filesystem.FileEntry) FileInfo {
 	if entry.IsSymlink {
 		info.Link = entry.LinkTarget
 	}
+	var tags []string
+	for _, t := range filesystem.ReadTags(entry.Path) {
+		tags = append(tags, t.Name)
+	}
+	info.Tags = strings.Join(tags, ", ")
 	return info
 }
 

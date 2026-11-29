@@ -68,27 +68,65 @@ func New() Model {
 		}
 	}
 
-	locItems := []item{
-		{"Macintosh HD", "/"},
-	}
-	// Discover mounted volumes
-	if volumes, err := os.ReadDir("/Volumes"); err == nil {
-		for _, v := range volumes {
-			if v.Name() != "Macintosh HD" {
-				locItems = append(locItems, item{
-					name: v.Name(),
-					path: filepath.Join("/Volumes", v.Name()),
-				})
-			}
-		}
-	}
-
 	return Model{
 		sections: []section{
 			{title: "FAVORITES", items: favItems},
-			{title: "LOCATIONS", items: locItems},
+			{title: "LOCATIONS", items: locations()},
 		},
 	}
+}
+
+// EjectMsg asks the app to eject the volume mounted at Path.
+type EjectMsg struct{ Path string }
+
+// locations is the startup disk and every volume mounted under /Volumes.
+func locations() []item {
+	items := []item{{"Macintosh HD", "/"}}
+	if volumes, err := os.ReadDir("/Volumes"); err == nil {
+		for _, v := range volumes {
+			path := filepath.Join("/Volumes", v.Name())
+			// The startup disk appears here as a link back to /.
+			if target, err := filepath.EvalSymlinks(path); err == nil && target == "/" {
+				continue
+			}
+			items = append(items, item{name: v.Name(), path: path})
+		}
+	}
+	return items
+}
+
+// RefreshVolumes re-reads the mounted volumes, so a disk plugged in or
+// ejected meanwhile appears or goes away. It reports whether anything
+// changed.
+func (m *Model) RefreshVolumes() bool {
+	fresh := locations()
+	for i, s := range m.sections {
+		if s.title != "LOCATIONS" {
+			continue
+		}
+		if len(s.items) == len(fresh) {
+			same := true
+			for j := range fresh {
+				if fresh[j] != s.items[j] {
+					same = false
+				}
+			}
+			if same {
+				return false
+			}
+		}
+		m.sections[i].items = fresh
+		if m.cursor >= m.totalItems() {
+			m.cursor = max(0, m.totalItems()-1)
+		}
+		return true
+	}
+	return false
+}
+
+// Ejectable reports whether path is a volume that can be ejected.
+func Ejectable(path string) bool {
+	return filepath.Dir(path) == "/Volumes"
 }
 
 func filterExisting(items []item) []item {
@@ -217,6 +255,11 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 					return NavigateMsg{Path: it.path}
 				}
 			}
+		case "e":
+			if it := m.getItem(m.cursor); it != nil && Ejectable(it.path) {
+				path := it.path
+				return m, func() tea.Msg { return EjectMsg{Path: path} }
+			}
 		}
 	}
 
@@ -242,16 +285,22 @@ func (m Model) View() string {
 		for _, it := range s.items {
 			name := it.name
 
+			// An external volume carries an eject mark at the right edge.
+			eject := ""
+			if Ejectable(it.path) {
+				eject = "⏏"
+			}
+
 			// Truncate if needed. The "..." marker is 3 cells (it used to
 			// be a single-cell "…" but we standardised on ASCII), so we
 			// have to reserve 3 cells for it, not 1.
-			maxW := m.width - 2
+			maxW := m.width - 2 - lipgloss.Width(eject)
 			if maxW > 3 && lipgloss.Width(name) > maxW {
 				name = name[:maxW-3] + "..."
 			}
 
-			// Pad to fill row
-			padded := name + strings.Repeat(" ", max(0, m.width-2-lipgloss.Width(name)))
+			// Pad to fill row, the eject mark last.
+			padded := name + strings.Repeat(" ", max(0, m.width-2-lipgloss.Width(name)-lipgloss.Width(eject))) + eject
 
 			// Two things can be true of a row: the keyboard cursor is on
 			// it, and it is where the file list currently is. The first

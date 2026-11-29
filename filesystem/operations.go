@@ -1,6 +1,7 @@
 package filesystem
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -65,9 +66,10 @@ func CopyFile(src, dst string) error {
 	return os.Chmod(dst, info.Mode())
 }
 
-// Move moves or renames a file or directory.
+// Move moves or renames a file or directory, across volumes too (where a
+// plain rename fails with "cross-device link").
 func Move(src, dst string) error {
-	return os.Rename(src, dst)
+	return MoveTree(context.Background(), src, dst, nil)
 }
 
 // Remove deletes a file or directory path.

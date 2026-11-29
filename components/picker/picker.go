@@ -54,7 +54,25 @@ type Options struct {
 	Placeholder string
 	Footer      string // key hints under the list
 	Items       []Item
+	// Search, when set, is asked for more items as the query changes —
+	// in the background, once typing pauses. Its items are listed after
+	// the matching Items, in the order it returns them.
+	Search func(query string) []Item
 }
+
+// searchTickMsg and searchResultMsg drive Options.Search; seq ties them
+// to the query they were for, so a slow answer to an old query is
+// dropped.
+type (
+	searchTickMsg   struct{ seq int }
+	searchResultMsg struct {
+		seq   int
+		items []Item
+	}
+)
+
+// searchPause is how long typing must pause before Search runs.
+const searchPause = 150 * time.Millisecond
 
 // row is an item that survived the filter, with the bytes of its title
 // that matched the query.
@@ -71,6 +89,10 @@ type Model struct {
 	rows   []row
 	cursor int
 	offset int
+
+	found     []Item // Search's items for the current query
+	searchSeq int
+	searching bool
 
 	// lastClick / lastClickAt remember the last row clicked, for double
 	// clicks.
@@ -105,8 +127,18 @@ func (m *Model) Open(opts Options) tea.Cmd {
 	m.input.Placeholder = opts.Placeholder
 	m.cursor = 0
 	m.offset = 0
+	m.found, m.searching = nil, false
+	m.searchSeq++
 	m.refilter()
 	return m.input.Focus()
+}
+
+// all is the static items followed by what Search found.
+func (m Model) all() []Item {
+	if len(m.found) == 0 {
+		return m.opts.Items
+	}
+	return append(append([]Item(nil), m.opts.Items...), m.found...)
 }
 
 // Close hides the picker.
@@ -145,6 +177,9 @@ func (m *Model) refilter() {
 			m.rows = append(m.rows, r)
 		}
 	}
+	for i := range m.found {
+		m.rows = append(m.rows, row{item: len(m.opts.Items) + i})
+	}
 	m.cursor = 0
 	m.offset = 0
 }
@@ -157,6 +192,23 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	}
 
 	switch msg := msg.(type) {
+	case searchTickMsg:
+		if msg.seq != m.searchSeq || m.opts.Search == nil {
+			return m, nil
+		}
+		m.searching = true
+		search, query, seq := m.opts.Search, strings.TrimSpace(m.input.Value()), m.searchSeq
+		return m, func() tea.Msg { return searchResultMsg{seq: seq, items: search(query)} }
+	case searchResultMsg:
+		if msg.seq != m.searchSeq {
+			return m, nil // the query moved on
+		}
+		m.searching = false
+		cur := m.cursor
+		m.found = msg.items
+		m.refilter()
+		m.cursor = min(cur, max(0, len(m.rows)-1))
+		return m, nil
 	case tea.MouseMsg:
 		switch msg.Button {
 		case tea.MouseButtonWheelUp:
@@ -207,7 +259,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			}
 			chosen := ChosenMsg{
 				Kind: m.opts.Kind,
-				ID:   m.opts.Items[m.rows[m.cursor].item].ID,
+				ID:   m.all()[m.rows[m.cursor].item].ID,
 				Alt:  msg.String() == "tab",
 			}
 			m.Close()
@@ -220,6 +272,15 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	m.input, cmd = m.input.Update(msg)
 	if m.input.Value() != before {
 		m.refilter()
+		if m.opts.Search != nil {
+			// Ask again once typing pauses; drop what was found for the
+			// old query so it does not linger under the new one.
+			m.searchSeq++
+			m.found = nil
+			m.refilter()
+			seq := m.searchSeq
+			cmd = tea.Batch(cmd, tea.Tick(searchPause, func(time.Time) tea.Msg { return searchTickMsg{seq} }))
+		}
 	}
 	return m, cmd
 }
@@ -264,7 +325,11 @@ func (m Model) View() string {
 
 	// Query line: title, the field, and how much of the list is left.
 	title := lipgloss.NewStyle().Foreground(theme.AccentBlue).Bold(true).Render(" " + m.opts.Title + " ")
-	count := theme.Muted.Render(fmt.Sprintf("%d/%d ", len(m.rows), len(m.opts.Items)))
+	state := fmt.Sprintf("%d/%d ", len(m.rows), len(m.all()))
+	if m.searching {
+		state = "searching… "
+	}
+	count := theme.Muted.Render(state)
 	fieldW := max(w-lipgloss.Width(title)-lipgloss.Width(count)-1, 8)
 	m.input.Width = fieldW - 1
 	field := lipgloss.NewStyle().Width(fieldW).MaxWidth(fieldW).Render(m.input.View())
@@ -297,7 +362,7 @@ func (m Model) View() string {
 // carries the row background itself, so the highlight is unbroken and
 // the row is exactly w cells whatever it contains.
 func (m Model) renderRow(r row, cursor bool, w int) string {
-	it := m.opts.Items[r.item]
+	it := m.all()[r.item]
 
 	base := lipgloss.NewStyle()
 	if cursor {
@@ -394,3 +459,6 @@ func pad(s string, w int) string {
 	}
 	return s
 }
+
+// Query is what has been typed.
+func (m Model) Query() string { return m.input.Value() }

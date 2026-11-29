@@ -1341,6 +1341,14 @@ func (m Model) renderEntry(idx int, showIcons bool) string {
 	name = strings.Repeat("  ", entry.Depth) + name
 
 	nameW := m.nameWidth()
+	// Finder tags show as coloured dots after the name, taking their
+	// cells from it.
+	dots := theme.TagDots(entry.Tags)
+	dotsW := lipgloss.Width(dots(nil))
+	if dotsW >= nameW {
+		dotsW = 0
+	}
+	nameW -= dotsW
 
 	// File size
 	var sizeStr string
@@ -1400,7 +1408,7 @@ func (m Model) renderEntry(idx int, showIcons bool) string {
 		}
 		sp := applyBg(lipgloss.NewStyle()).Render(" ")
 		iconStr := applyBg(lipgloss.NewStyle().Foreground(iconColor)).Width(1).MaxWidth(1).Render(iconSymbol)
-		nameStr := applyBg(lipgloss.NewStyle().Foreground(cursorNameColor)).Width(nameW).Render(truncate(name, nameW))
+		nameStr := applyBg(lipgloss.NewStyle().Foreground(cursorNameColor)).Width(nameW).Render(truncate(name, nameW)) + dotsOr(dotsW, dots, applyBg)
 		sizeRend := applyBg(lipgloss.NewStyle()).Width(sizeColW).Align(lipgloss.Right).
 			MaxWidth(sizeColW).Render(truncate(sizeStr, sizeColW))
 		dateRend := applyBg(lipgloss.NewStyle()).Width(dateW).MaxWidth(dateW).
@@ -1420,7 +1428,7 @@ func (m Model) renderEntry(idx int, showIcons bool) string {
 		}
 		sp := applyBg(lipgloss.NewStyle()).Render(" ")
 		iconStr := applyBg(lipgloss.NewStyle()).Foreground(iconColor).Width(1).MaxWidth(1).Render(iconSymbol)
-		nameStr := applyBg(lipgloss.NewStyle()).Foreground(cursorNameColor).Width(nameW).Render(truncate(name, nameW))
+		nameStr := applyBg(lipgloss.NewStyle()).Foreground(cursorNameColor).Width(nameW).Render(truncate(name, nameW)) + dotsOr(dotsW, dots, applyBg)
 		sizeRend := applyBg(lipgloss.NewStyle()).Width(sizeColW).Align(lipgloss.Right).
 			MaxWidth(sizeColW).Render(truncate(sizeStr, sizeColW))
 		dateRend := applyBg(lipgloss.NewStyle()).Width(dateW).MaxWidth(dateW).
@@ -1455,7 +1463,7 @@ func (m Model) renderEntry(idx int, showIcons bool) string {
 		nameStyle = lipgloss.NewStyle().Foreground(col)
 	}
 
-	nameStr := nameStyle.Width(nameW).MaxWidth(nameW).Render(name)
+	nameStr := nameStyle.Width(nameW).MaxWidth(nameW).Render(name) + dotsOr(dotsW, dots, nil)
 	sizeRendered := theme.FileSize.Width(sizeColW).Align(lipgloss.Right).
 		MaxWidth(sizeColW).Render(truncate(sizeStr, sizeColW))
 
@@ -1505,4 +1513,13 @@ func truncate(s string, maxW int) string {
 		runes = runes[:len(runes)-1]
 	}
 	return "..."
+}
+
+// dotsOr renders the tag dots with the row's background, or nothing when
+// there was no room for them.
+func dotsOr(w int, dots func(func(lipgloss.Style) lipgloss.Style) string, bg func(lipgloss.Style) lipgloss.Style) string {
+	if w == 0 {
+		return ""
+	}
+	return dots(bg)
 }

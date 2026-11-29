@@ -67,8 +67,8 @@ func TestPasteConflictPolicies(t *testing.T) {
 			}
 
 			undoBefore, _ := HistorySnapshot()
-			updated, _ := m.handlePaste([]clipboard.Item{{Entry: entry}}, clipboard.OpCopy)
-			got := updated.(Model)
+			updated, cmd := m.handlePaste([]clipboard.Item{{Entry: entry}}, clipboard.OpCopy)
+			got := settle(t, updated.(Model), cmd)
 
 			content, err := os.ReadFile(filepath.Join(dst, "note.txt"))
 			if err != nil {

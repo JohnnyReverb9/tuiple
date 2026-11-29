@@ -10,6 +10,7 @@
 package tasks
 
 import (
+	"context"
 	"sync/atomic"
 	"time"
 
@@ -23,6 +24,7 @@ const (
 	Running State = iota
 	Done
 	Failed
+	Cancelled
 )
 
 // Task is one background operation as the board shows it.
@@ -36,6 +38,10 @@ type Task struct {
 	Summary  string    // one line on how it ended
 	Started  time.Time //
 	Ended    time.Time // zero while running
+
+	// Cancellable tasks can be stopped from the panel; cancel stops them.
+	Cancellable bool
+	cancel      context.CancelFunc
 }
 
 // Elapsed is how long the task has run, or ran.
@@ -53,6 +59,13 @@ type Report func(progress float64, line string)
 
 // Job is the work itself. Its summary (or error) is shown when it ends.
 type Job func(report Report) (summary string, err error)
+
+// CancellableJob is a job that stops early, cleaning up after itself,
+// when ctx is cancelled — the panel's "stop" for copies and archives.
+type CancellableJob func(ctx context.Context, report Report) (summary string, err error)
+
+// ErrCancelled is what a cancelled job should return.
+var ErrCancelled = context.Canceled
 
 // StartedMsg, UpdateMsg and FinishedMsg carry a task's life to the app.
 // StartedMsg and UpdateMsg hold the channel the next event comes on; the
@@ -92,7 +105,17 @@ var lastID atomic.Int64
 // Run starts job in the background under title. then, if not nil, turns
 // the outcome into the message that the starter of the job receives.
 func Run(title string, job Job, then func(summary string, err error) tea.Msg) tea.Cmd {
+	return run(title, false, func(_ context.Context, r Report) (string, error) { return job(r) }, then)
+}
+
+// RunCancellable is Run for a job that can be stopped from the panel.
+func RunCancellable(title string, job CancellableJob, then func(summary string, err error) tea.Msg) tea.Cmd {
+	return run(title, true, job, then)
+}
+
+func run(title string, cancellable bool, job CancellableJob, then func(string, error) tea.Msg) tea.Cmd {
 	return func() tea.Msg {
+		ctx, cancel := context.WithCancel(context.Background())
 		id := int(lastID.Add(1))
 		ch := make(chan event, 64)
 		go func() {
@@ -102,7 +125,8 @@ func Run(title string, job Job, then func(summary string, err error) tea.Msg) te
 				default: // the app is behind; drop a report rather than stall the job
 				}
 			}
-			summary, err := job(report)
+			summary, err := job(ctx, report)
+			cancel()
 			done := event{done: true, summary: summary, err: err}
 			if then != nil {
 				done.then = then(summary, err)
@@ -110,7 +134,8 @@ func Run(title string, job Job, then func(summary string, err error) tea.Msg) te
 			ch <- done
 			close(ch)
 		}()
-		task := Task{ID: id, Title: title, State: Running, Progress: -1, Started: time.Now()}
+		task := Task{ID: id, Title: title, State: Running, Progress: -1, Started: time.Now(),
+			Cancellable: cancellable, cancel: cancel}
 		return StartedMsg{Task: task, events: ch}
 	}
 }

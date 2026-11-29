@@ -1,6 +1,9 @@
 package tasks
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // logLimit is how many lines of output a task keeps.
 const logLimit = 200
@@ -38,7 +41,14 @@ func (b *Board) Apply(msg any) {
 			t.Summary = m.Summary
 			t.State = Done
 			t.Progress = 1
-			if m.Err != nil {
+			switch {
+			case errors.Is(m.Err, ErrCancelled):
+				t.State = Cancelled
+				t.Summary = "stopped"
+				if m.Summary != "" {
+					t.Summary = "stopped — " + m.Summary
+				}
+			case m.Err != nil:
 				t.State = Failed
 				t.Summary = m.Err.Error()
 			}
@@ -102,4 +112,25 @@ func (b Board) LastFinished() (Task, bool) {
 		}
 	}
 	return best, found
+}
+
+// Cancel stops a running cancellable task; it reports whether it did.
+func (b *Board) Cancel(id int) bool {
+	t := b.find(id)
+	if t == nil || t.State != Running || !t.Cancellable || t.cancel == nil {
+		return false
+	}
+	t.cancel()
+	t.Line = "stopping…"
+	return true
+}
+
+// Get returns the task with the given id.
+func (b Board) Get(id int) (Task, bool) {
+	for _, t := range b.tasks {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return Task{}, false
 }

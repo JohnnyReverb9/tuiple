@@ -85,12 +85,36 @@ switch, restore — when uncommitted changes are in the way. Each branch shows h
 of or behind its upstream, a half-done merge or rebase can be continued or
 aborted from there, and outside a repository both panels offer `git init`.
 
-Long jobs — pushes, pulls, fetches — run in the background. While one runs, the
+Long jobs — copies, moves, archives, pushes, pulls, fetches — run in the
+background. While one runs, the
 right end of the status bar shows it with a spinner and git's own progress; for
 a few seconds after, how it ended. `&` (or a click on that corner) opens the
 list of background tasks with the output of each, and closing the window that
 started one does not lose it. Git status itself is read in the background too,
-so moving around a large repository never waits on git.
+so moving around a large repository never waits on git. A copy or an archive
+can be stopped from that list (`x`), and anything that ran longer than ten
+seconds ends with a notification.
+
+`Ctrl+K` is Spotlight for the whole Mac: applications and tuiple's own actions
+narrow as you type, files and folders anywhere in your home come from the
+Spotlight index (milliseconds, nothing is read from disk), and a sum like
+`2*(3+4)` is worked out — Enter copies it.
+
+The list follows the disk on its own: a file added, removed or renamed in the
+folder you look at (or one opened in place) shows up the moment it happens,
+through kqueue on macOS and inotify on Linux, with a once-a-second check
+where neither exists.
+
+Finder tags show as coloured dots after a name and in the preview; `#` sets
+them on the marked files (a digit or a click toggles one), written straight
+into the file so Finder and Spotlight see them. A disk plugged in appears in
+the sidebar on its own, and the `⏏` beside it (or `e` on it) ejects it.
+
+`M` opens the System window: processes sorted by CPU or memory (terminate or
+force-kill one), a disk-usage view of the current folder that measures its
+subfolders in the background and lists the biggest first (open, go up, send to
+the Trash, or jump to it in the list), and Docker containers and Homebrew
+services, which start, stop, restart and show logs from there.
 
 Shortcuts keep working on a Cyrillic keyboard layout — `ф` acts as `a`, `Ж` as
 `:` — while typing (rename, search, commit messages) is never translated. Every
@@ -184,7 +208,10 @@ Search, view, system
 | `Ctrl+R` | Run a project command |
 | `S` | Shell here |
 | `,` | Settings |
-| `&` | Background tasks (pushes, pulls, fetches) |
+| `&` | Background tasks (copies, archives, pushes…) |
+| `M` | System: processes, disk usage, services |
+| `#` | Finder tags of the marked files |
+| `Ctrl+K` | Spotlight: apps, files anywhere, actions, sums |
 | `?` | Help |
 | `q` | Quit |
 

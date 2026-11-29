@@ -188,3 +188,44 @@ var (
 
 var Separator = lipgloss.NewStyle().
 	Foreground(SeparatorColor)
+
+// TagColors are Finder's tag colours by its colour index (0 = none).
+var TagColors = []lipgloss.TerminalColor{
+	lipgloss.NoColor{},
+	lipgloss.AdaptiveColor{Light: "#8e8e93", Dark: "#a1a1a6"}, // gray
+	lipgloss.AdaptiveColor{Light: "#28a745", Dark: "#34c759"}, // green
+	lipgloss.AdaptiveColor{Light: "#8e44ad", Dark: "#bf5af2"}, // purple
+	lipgloss.AdaptiveColor{Light: "#0a84ff", Dark: "#409cff"}, // blue
+	lipgloss.AdaptiveColor{Light: "#d4a000", Dark: "#ffd60a"}, // yellow
+	lipgloss.AdaptiveColor{Light: "#e5383b", Dark: "#ff453a"}, // red
+	lipgloss.AdaptiveColor{Light: "#f08c00", Dark: "#ff9f0a"}, // orange
+}
+
+// TagDots returns a renderer for a file's tag dots: " ●●" in the tags'
+// colours, with bg (when not nil) applied to every cell. The result is
+// empty for no tags.
+func TagDots[C ~int](colors []C) func(bg func(lipgloss.Style) lipgloss.Style) string {
+	return func(bg func(lipgloss.Style) lipgloss.Style) string {
+		if len(colors) == 0 {
+			return ""
+		}
+		style := func(s lipgloss.Style) lipgloss.Style {
+			if bg != nil {
+				return bg(s)
+			}
+			return s
+		}
+		out := style(lipgloss.NewStyle()).Render(" ")
+		for i, c := range colors {
+			if i == 3 {
+				break // three dots say "tagged" well enough
+			}
+			col := TagColors[0]
+			if int(c) > 0 && int(c) < len(TagColors) {
+				col = TagColors[c]
+			}
+			out += style(lipgloss.NewStyle().Foreground(col)).Render("●")
+		}
+		return out
+	}
+}

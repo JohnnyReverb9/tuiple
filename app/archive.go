@@ -1,14 +1,19 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/JohnnyReverb9/tuiple/filesystem"
+	"github.com/JohnnyReverb9/tuiple/tasks"
 )
 
 // Archiving shells out to the tools macOS already ships — zip, tar and
@@ -58,54 +63,74 @@ func archiveBaseName(name string) string {
 	return strings.TrimSuffix(name, filepath.Ext(name))
 }
 
-// createArchive zips the given names (relative to dir) into dst. Running
+// zipCommand zips the given names (relative to dir) into dst. Running
 // zip with dir as its working directory is what keeps the archive's
 // internal paths relative — otherwise every entry would carry the full
 // path from the volume root.
-func createArchive(dir, dst string, names []string) tea.Cmd {
+func zipCommand(ctx context.Context, dir, dst string, names []string) *exec.Cmd {
 	args := append([]string{"-r", "-q", dst}, names...)
-	cmd := exec.Command("zip", args...)
+	cmd := exec.CommandContext(ctx, "zip", args...)
 	cmd.Dir = dir
-	count := len(names)
-
-	return func() tea.Msg {
-		out, err := cmd.CombinedOutput()
-		return archiveDoneMsg{
-			path:    dst,
-			verb:    "Archived",
-			count:   count,
-			err:     err,
-			details: firstLine(string(out)),
-		}
-	}
+	return cmd
 }
 
-// extractArchive unpacks src into destDir, which the caller has already
+// unpackCommand unpacks src into destDir, which the caller has already
 // made unique. zip files go through ditto (it handles macOS metadata and
-// is always present); everything else is a tar variant.
-func extractArchive(src, destDir string) tea.Cmd {
+// is always there on a Mac; unzip elsewhere); everything else is a tar
+// variant.
+func unpackCommand(ctx context.Context, src, destDir string) *exec.Cmd {
 	lower := strings.ToLower(src)
-	var cmd *exec.Cmd
 	switch {
 	case strings.HasSuffix(lower, ".zip"), strings.HasSuffix(lower, ".jar"):
-		cmd = exec.Command("ditto", "-x", "-k", src, destDir)
+		if runtime.GOOS == "darwin" {
+			return exec.CommandContext(ctx, "ditto", "-x", "-k", src, destDir)
+		}
+		return exec.CommandContext(ctx, "unzip", "-q", src, "-d", destDir)
 	default:
 		// tar reads the compression itself; -C lands everything in the
 		// destination directory we created for it.
-		cmd = exec.Command("tar", "-xf", src, "-C", destDir)
+		return exec.CommandContext(ctx, "tar", "-xf", src, "-C", destDir)
 	}
+}
 
+// createArchive and extractArchive run the same commands in the
+// foreground and report the result directly.
+func createArchive(dir, dst string, names []string) tea.Cmd {
 	return func() tea.Msg {
-		out, err := cmd.CombinedOutput()
-		return archiveDoneMsg{
-			path:    destDir,
-			isDir:   true,
-			verb:    "Extracted",
-			count:   1,
-			err:     err,
-			details: firstLine(string(out)),
-		}
+		return runArchive(zipCommand(context.Background(), dir, dst, names), dst, false, "Archived", len(names))
 	}
+}
+
+func extractArchive(src, destDir string) tea.Cmd {
+	return func() tea.Msg {
+		return runArchive(unpackCommand(context.Background(), src, destDir), destDir, true, "Extracted", 1)
+	}
+}
+
+func runArchive(cmd *exec.Cmd, path string, isDir bool, verb string, count int) archiveDoneMsg {
+	out, err := cmd.CombinedOutput()
+	return archiveDoneMsg{path: path, isDir: isDir, verb: verb, count: count, err: err, details: firstLine(string(out))}
+}
+
+// archiveTask runs an archive command as a background task that can be
+// stopped; a stopped or failed run removes what it had written.
+func archiveTask(title, path string, isDir bool, build func(context.Context) *exec.Cmd, verb string, count int) tea.Cmd {
+	var result archiveDoneMsg
+	return tasks.RunCancellable(title,
+		func(ctx context.Context, report tasks.Report) (string, error) {
+			report(-1, title+"…")
+			result = runArchive(build(ctx), path, isDir, verb, count)
+			if ctx.Err() != nil {
+				_ = os.RemoveAll(path)
+				result.err = ctx.Err()
+				return "", ctx.Err()
+			}
+			if result.err != nil {
+				return "", errors.New(result.status())
+			}
+			return result.status(), nil
+		},
+		func(string, error) tea.Msg { return result })
 }
 
 // firstLine keeps status-bar errors to one line — tar and zip are fond

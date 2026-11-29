@@ -38,6 +38,9 @@ import (
 func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) {
 	switch action {
 	case keys.Quit:
+		if m.watcher != nil {
+			m.watcher.Close()
+		}
 		CleanupPendingDeletes()
 		m.writeExitCwd()
 		m.saveSession()
@@ -161,6 +164,18 @@ func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) 
 		return m, nil, true
 	case keys.Tasks:
 		m.tasksPanel.Start()
+		return m, nil, true
+	case keys.System:
+		return m, m.systemPanel.Start(m.currentPath), true
+	case keys.Spotlight:
+		return m, m.openSpotlight(), true
+	case keys.Tags:
+		entries := m.filelist.SelectedEntries()
+		if len(entries) == 0 {
+			m.statusMsg = "Nothing to tag"
+			return m, nil, true
+		}
+		m.tagsPopup.Start(entries)
 		return m, nil, true
 	case keys.SearchName:
 		return m, m.searchOverlay.Start(search.ModeNameSearch, m.projectRoot()), true
@@ -401,6 +416,8 @@ func (m *Model) openRecent() tea.Cmd {
 // picked acts on a row chosen in the picker.
 func (m Model) picked(msg picker.ChosenMsg) (tea.Model, tea.Cmd) {
 	switch msg.Kind {
+	case pickSpotlight:
+		return m.spotlightPicked(msg)
 	case pickActions:
 		return m.runAction(keys.Action(msg.ID), "")
 
@@ -436,45 +453,6 @@ func (m Model) picked(msg picker.ChosenMsg) (tea.Model, tea.Cmd) {
 }
 
 // ── Small file operations ──────────────────────────────────────────────
-
-// duplicate copies entries next to themselves, under the first free
-// name. It goes on the undo stack as a copy, which is what it is.
-func (m Model) duplicate(entries []filesystem.FileEntry) (tea.Model, tea.Cmd) {
-	var done []HistoryItem
-	var failed error
-	for _, e := range entries {
-		dst := uniqueDst(e.Path, e.IsDir)
-		var err error
-		if e.IsDir {
-			err = filesystem.CopyDir(e.Path, dst)
-		} else {
-			err = filesystem.CopyFile(e.Path, dst)
-		}
-		if err != nil {
-			failed = err
-			break
-		}
-		done = append(done, HistoryItem{Src: e.Path, Dst: dst, IsDir: e.IsDir})
-	}
-	if len(done) > 0 {
-		PushHistory(HistoryEvent{Op: OpCopy, Items: done})
-	}
-	switch {
-	case failed != nil:
-		m.statusMsg = "Error: " + failed.Error()
-	case len(done) == 1:
-		m.statusMsg = "Duplicated as " + filepath.Base(done[0].Dst)
-	default:
-		m.statusMsg = fmt.Sprintf("Duplicated %d items", len(done))
-	}
-	m.filelist, _ = m.filelist.Update(filelist.ClearSelectionMsg{})
-	cmd := m.listCmd(filelist.RefreshListMsg{})
-	if len(done) > 0 {
-		// Land on the copy: it is what the user is about to rename.
-		m.filelist = m.filelist.SelectByName(filepath.Base(done[len(done)-1].Dst))
-	}
-	return m, cmd
-}
 
 // copyPaths puts paths on the macOS clipboard, one per line.
 func (m Model) copyPaths(paths []string) (tea.Model, tea.Cmd) {

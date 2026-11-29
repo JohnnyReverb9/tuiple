@@ -26,6 +26,7 @@ type FileEntry struct {
 	IsSymlink  bool
 	LinkTarget string
 	Mode       fs.FileMode
+	Tags       []TagColor // Finder tag colours, in tag order
 	Extension  string
 	// Depth is how far below the listed directory the entry sits: 0 for
 	// its own children, 1 for the children of an expanded folder, and so
@@ -188,6 +189,7 @@ func ReadDir(path string, showHidden bool) ([]FileEntry, error) {
 		if !info.IsDir() && info.Mode()&0111 != 0 {
 			entry.IsExec = true
 		}
+		entry.Tags = TagColors(fullPath)
 
 		entries = append(entries, entry)
 	}

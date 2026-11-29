@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -11,9 +12,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/JohnnyReverb9/tuiple/clipboard"
 	"github.com/JohnnyReverb9/tuiple/components/filelist"
 	"github.com/JohnnyReverb9/tuiple/config"
+	"github.com/JohnnyReverb9/tuiple/filesystem"
 	"github.com/JohnnyReverb9/tuiple/tasks"
+	"github.com/JohnnyReverb9/tuiple/watch"
 )
 
 // A push started in the branches popup runs as a background task: the
@@ -145,5 +149,121 @@ func TestTasksIndicatorPlacementAndClick(t *testing.T) {
 	m = settle(t, next.(Model), cmd)
 	if !m.tasksPanel.IsActive() {
 		t.Fatal("click did not open the panel")
+	}
+}
+
+// A paste runs as a task that the panel can stop: the partial copy is
+// removed and nothing goes on the undo stack for it.
+func TestPasteRunsAsTaskAndStops(t *testing.T) {
+	root := project(t)
+	src := t.TempDir()
+	big := filepath.Join(src, "big.bin")
+	os.WriteFile(big, make([]byte, 64<<20), 0o644)
+
+	m := newTestModel(t, root)
+	updated, cmd := m.handlePaste([]clipboard.Item{{Entry: filesystem.FileEntry{Name: "big.bin", Path: big}}}, clipboard.OpCopy)
+	m = updated.(Model)
+	started, ok := cmd().(tasks.StartedMsg)
+	if !ok {
+		t.Fatal("paste did not start a task")
+	}
+	next, wait := m.Update(started)
+	m = next.(Model)
+	if run := m.tasks.Running(); len(run) != 1 || !run[0].Cancellable || !strings.HasPrefix(run[0].Title, "Copy big.bin") {
+		t.Fatalf("running = %+v", run)
+	}
+
+	// Stop it from the panel.
+	m = press(t, m, "&")
+	m = press(t, m, "x")
+	m = settle(t, m, wait)
+	if last, ok := m.tasks.LastFinished(); !ok || last.State != tasks.Cancelled {
+		t.Fatalf("finished = %+v", last)
+	}
+	if _, err := os.Stat(filepath.Join(root, "big.bin")); !os.IsNotExist(err) {
+		t.Fatal("partial copy left in the destination")
+	}
+	if !strings.Contains(m.statusMsg, "Stopped") {
+		t.Fatalf("status = %q", m.statusMsg)
+	}
+}
+
+// M opens the System window; g on its Disk page shows the item in the list.
+func TestSystemWindowOpensAndGoesTo(t *testing.T) {
+	root := project(t)
+	m := newTestModel(t, root)
+	m = press(t, m, "M")
+	if !m.systemPanel.IsActive() || !strings.Contains(m.View(), "System") {
+		t.Fatal("M did not open the System window")
+	}
+	m = press(t, m, "2") // Disk
+	m = press(t, m, "g")
+	if m.systemPanel.IsActive() {
+		t.Fatal("g did not close the window")
+	}
+	if e := m.filelist.SelectedEntry(); e == nil || filepath.Dir(e.Path) != root {
+		t.Fatalf("cursor on %+v", e)
+	}
+}
+
+// # tags the marked files: a digit toggles, the list shows the dot and
+// the preview names the tag.
+func TestFinderTagsPopup(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Finder tags are a macOS attribute")
+	}
+	root := project(t)
+	m := newTestModel(t, root)
+	m.filelist = m.filelist.SelectByName("alpha.txt")
+	m = press(t, m, "#")
+	if !m.tagsPopup.IsActive() {
+		t.Fatal("# did not open the tags window")
+	}
+	m = press(t, m, "1") // Red
+	tags := filesystem.ReadTags(filepath.Join(root, "alpha.txt"))
+	if len(tags) != 1 || tags[0].Name != "Red" {
+		t.Fatalf("tags = %+v", tags)
+	}
+	m = press(t, m, "esc")
+	m.filelist = m.filelist.SelectByName("alpha.txt")
+	if e := m.filelist.SelectedEntry(); e == nil || len(e.Tags) != 1 {
+		t.Fatalf("list entry = %+v", e)
+	}
+	if !strings.Contains(m.View(), "●") {
+		t.Fatal("no tag dot in the list")
+	}
+
+	// The same digit again removes it.
+	m = press(t, m, "#")
+	m = press(t, m, "1")
+	if tags := filesystem.ReadTags(filepath.Join(root, "alpha.txt")); len(tags) != 0 {
+		t.Fatalf("tags after toggle = %+v", tags)
+	}
+}
+
+// A file created behind tuiple's back shows up through the watcher, not
+// the poll — even with a popup open over the list.
+func TestWatcherRefreshesTheList(t *testing.T) {
+	root := project(t)
+	m := newTestModel(t, root)
+	if m.watcher == nil {
+		t.Skip("no watcher on this system")
+	}
+	m.updateWatch()
+	m = press(t, m, ",") // settings open on top
+	os.WriteFile(filepath.Join(root, "fresh.txt"), []byte("x"), 0o644)
+
+	msg := watch.Next(m.watcher)()
+	next, cmd := m.Update(msg)
+	m = settle(t, next.(Model), cmd)
+	found := false
+	for _, e := range m.filelist.Entries() {
+		found = found || e.Name == "fresh.txt"
+	}
+	if !found {
+		t.Fatal("new file not listed")
+	}
+	if !m.settingsPopup.IsActive() {
+		t.Fatal("refresh closed the popup")
 	}
 }

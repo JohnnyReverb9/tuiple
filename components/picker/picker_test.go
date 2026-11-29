@@ -113,3 +113,38 @@ func TestEveryLineOfTheBoxIsTheSameWidth(t *testing.T) {
 		}
 	}
 }
+
+// Search answers arrive after the pause, are listed after the matching
+// items, and an answer to an outdated query is dropped.
+func TestSearchSource(t *testing.T) {
+	m := New()
+	m.SetSize(80, 20)
+	m.Open(Options{
+		Items:  []Item{{ID: "a", Title: "alpha"}},
+		Search: func(q string) []Item { return []Item{{ID: "found:" + q, Title: "found " + q}} },
+	})
+	var cmd tea.Cmd
+	m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("al")})
+	if cmd == nil {
+		t.Fatal("no search scheduled")
+	}
+	stale := m.searchSeq
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	// The answer for "al" comes late: ignored.
+	m, _ = m.Update(searchResultMsg{seq: stale, items: []Item{{ID: "old", Title: "old"}}})
+	for _, r := range m.rows {
+		if m.all()[r.item].ID == "old" {
+			t.Fatal("stale results shown")
+		}
+	}
+	// The pause for "alp" ends: the search runs and its items follow.
+	m, cmd = m.Update(searchTickMsg{seq: m.searchSeq})
+	m, _ = m.Update(cmd())
+	ids := []string{}
+	for _, r := range m.rows {
+		ids = append(ids, m.all()[r.item].ID)
+	}
+	if strings.Join(ids, ",") != "a,found:alp" {
+		t.Fatalf("rows = %v", ids)
+	}
+}

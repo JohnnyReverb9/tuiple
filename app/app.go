@@ -3,6 +3,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -22,11 +23,13 @@ import (
 	"github.com/JohnnyReverb9/tuiple/components/preview/mediarender"
 	"github.com/JohnnyReverb9/tuiple/components/search"
 	"github.com/JohnnyReverb9/tuiple/components/sidebar"
+	"github.com/JohnnyReverb9/tuiple/components/system"
 	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
 	"github.com/JohnnyReverb9/tuiple/keys"
 	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/theme"
+	"github.com/JohnnyReverb9/tuiple/watch"
 )
 
 type deleteTickMsg struct{}
@@ -252,6 +255,17 @@ type Model struct {
 	tasksPanel   tasksPanel
 	tasksTicking bool
 
+	// systemPanel is the System window (M): processes, disk, services.
+	systemPanel system.Model
+	// tagsPopup sets Finder tags (#).
+	tagsPopup tagsPopup
+
+	// watcher reports changes to the shown directories the moment they
+	// happen (nil where the system cannot, and polling carries on);
+	// watching is the set it watches now, as one string.
+	watcher  watch.Watcher
+	watching string
+
 	// gitWanted asks for a background git refresh; gitInFlight is set
 	// while one runs, so refreshes never pile up.
 	gitWanted   bool
@@ -323,6 +337,7 @@ func NewWithSession(views []filelist.ViewState, active int) Model {
 
 	m := Model{
 		sidebar:          sidebar.New(),
+		watcher:          newWatcher(),
 		filelist:         tabs[active],
 		tabs:             tabs,
 		tabIdx:           active,
@@ -373,7 +388,7 @@ func (m Model) writeExitCwd() {
 // ── Init ───────────────────────────────────────────────────────────────
 
 func (m Model) Init() tea.Cmd {
-	var cmds []tea.Cmd
+	cmds := []tea.Cmd{watch.Next(m.watcher)}
 	if entry := m.filelist.SelectedEntry(); entry != nil {
 		cmds = append(cmds, m.preview.LoadFile(*entry))
 	}
@@ -406,6 +421,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if model.gitWanted && !model.gitInFlight {
 		cmd = tea.Batch(cmd, model.gitRefreshCmd())
 	}
+	model.updateWatch()
 	return model, cmd
 }
 
@@ -473,6 +489,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// session is compared rather than flagged; writing only happens
 		// when it differs from what is on disk.
 		m.saveSession()
+		// A disk plugged in or ejected shows up in the sidebar.
+		m.sidebar.RefreshVolumes()
 		m.refreshDisk()
 		if info, err := os.Stat(m.currentPath); err == nil {
 			if info.ModTime().After(m.lastDirMod) {
@@ -530,6 +548,39 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if cmd, ok := m.handleTaskMsg(msg); ok {
 		return m, cmd
 	}
+	if ch, ok := msg.(watch.ChangedMsg); ok {
+		return m.dirsChanged(ch)
+	}
+	switch r := msg.(type) {
+	case transferDoneMsg:
+		return m.finishTransfer(r)
+	case archiveDoneMsg:
+		return m.finishArchive(r)
+	}
+	if system.Handles(msg) {
+		var cmd tea.Cmd
+		m.systemPanel, cmd = m.systemPanel.Update(msg)
+		return m, cmd
+	}
+	switch r := msg.(type) {
+	case sidebar.EjectMsg:
+		return m, ejectTask(r.Path)
+	case ejectDoneMsg:
+		m.sidebar.RefreshVolumes()
+		if r.err != nil {
+			m.statusMsg = "Eject " + filepath.Base(r.path) + ": " + r.err.Error()
+			return m, nil
+		}
+		m.statusMsg = filepath.Base(r.path) + " can be unplugged"
+		// Standing on the ejected disk: step off it.
+		if m.currentPath == r.path || strings.HasPrefix(m.currentPath, r.path+"/") {
+			return m.goTo(filesystem.HomeDir(), "")
+		}
+		return m, nil
+	}
+	if goTo, ok := msg.(system.GoToMsg); ok {
+		return m.goTo(filepath.Dir(goTo.Path), filepath.Base(goTo.Path))
+	}
 	if git.IsPopupResult(msg) {
 		var cmd tea.Cmd
 		m.branchesPopup, cmd = m.branchesPopup.Update(msg)
@@ -553,89 +604,116 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// ── Info box: any key closes it ────────────────────────────────
-	if m.infoBox != "" {
-		switch msg.(type) {
-		case tea.KeyMsg:
-			m.infoBox = ""
-			return m, nil
-		case tea.MouseMsg:
-			if mouse := msg.(tea.MouseMsg); mouse.Action == tea.MouseActionPress {
-				m.infoBox = "" // a click closes it, like any key
-			}
-			return m, nil
+	if _, ok := msg.(tagsChangedMsg); ok {
+		cmds := []tea.Cmd{m.listCmd(filelist.RefreshListMsg{})}
+		if entry := m.filelist.SelectedEntry(); entry != nil {
+			cmds = append(cmds, m.preview.LoadFile(*entry))
 		}
+		return m, tea.Batch(cmds...)
 	}
 
-	// ── Intercept the picker (palette / recent) ────────────────────
-	if m.picker.IsActive() {
-		var cmd tea.Cmd
-		m.picker, cmd = m.picker.Update(msg)
-		return m, cmd
-	}
-	if chosen, ok := msg.(picker.ChosenMsg); ok {
-		return m.picked(chosen)
-	}
+	// Popups and dialogs own the keyboard and the mouse, not the work
+	// going on behind them: a directory finishing loading, a preview, a
+	// size measured. Those skip the popups and are handled below, or an
+	// open window would swallow them and leave the list half-updated.
+	if !isBackgroundResult(msg) {
+		// ── Info box: any key closes it ────────────────────────────────
+		if m.infoBox != "" {
+			switch msg.(type) {
+			case tea.KeyMsg:
+				m.infoBox = ""
+				return m, nil
+			case tea.MouseMsg:
+				if mouse := msg.(tea.MouseMsg); mouse.Action == tea.MouseActionPress {
+					m.infoBox = "" // a click closes it, like any key
+				}
+				return m, nil
+			}
+		}
 
-	// ── Intercept the background tasks panel ───────────────────────
-	if m.tasksPanel.IsActive() {
-		var cmd tea.Cmd
-		m.tasksPanel, cmd = m.tasksPanel.Update(msg, m.tasks)
-		return m, cmd
-	}
+		// ── Intercept the picker (palette / recent) ────────────────────
+		if m.picker.IsActive() {
+			var cmd tea.Cmd
+			m.picker, cmd = m.picker.Update(msg)
+			return m, cmd
+		}
+		if chosen, ok := msg.(picker.ChosenMsg); ok {
+			return m.picked(chosen)
+		}
 
-	// ── Intercept Settings Popup ───────────────────────────────────
-	if m.settingsPopup.IsActive() {
-		var cmd tea.Cmd
-		m.settingsPopup, cmd = m.settingsPopup.Update(msg)
-		return m, cmd
-	}
+		// ── Intercept the background tasks panel ───────────────────────
+		if m.tasksPanel.IsActive() {
+			var cmd tea.Cmd
+			m.tasksPanel, cmd = m.tasksPanel.Update(msg, &m.tasks)
+			return m, cmd
+		}
 
-	// ── Intercept History Popup ────────────────────────────────────
-	if m.historyPopup.IsActive() {
-		var cmd tea.Cmd
-		m.historyPopup, cmd = m.historyPopup.Update(msg)
-		return m, cmd
-	}
+		if m.tagsPopup.IsActive() {
+			var cmd tea.Cmd
+			m.tagsPopup, cmd = m.tagsPopup.Update(msg)
+			return m, cmd
+		}
 
-	// ── Intercept Blame Popup ─────────────────────────────────────
-	if m.blamePopup.IsActive() {
-		var cmd tea.Cmd
-		m.blamePopup, cmd = m.blamePopup.Update(msg)
-		return m, cmd
-	}
+		// ── Intercept the System window ────────────────────────────────
+		if m.systemPanel.IsActive() {
+			var cmd tea.Cmd
+			m.systemPanel, cmd = m.systemPanel.Update(msg)
+			return m, cmd
+		}
 
-	// ── Intercept File History Popup ───────────────────────────────
-	if m.fileHistoryPopup.IsActive() {
-		var cmd tea.Cmd
-		m.fileHistoryPopup, cmd = m.fileHistoryPopup.Update(msg)
-		return m, cmd
-	}
+		// ── Intercept Settings Popup ───────────────────────────────────
+		if m.settingsPopup.IsActive() {
+			var cmd tea.Cmd
+			m.settingsPopup, cmd = m.settingsPopup.Update(msg)
+			return m, cmd
+		}
 
-	// ── Intercept Branches Popup ───────────────────────────────────
-	if m.branchesPopup.IsActive() {
-		var cmd tea.Cmd
-		m.branchesPopup, cmd = m.branchesPopup.Update(msg)
-		return m, cmd
-	}
+		// ── Intercept History Popup ────────────────────────────────────
+		if m.historyPopup.IsActive() {
+			var cmd tea.Cmd
+			m.historyPopup, cmd = m.historyPopup.Update(msg)
+			return m, cmd
+		}
 
-	// ── Intercept Git Overlay ──────────────────────────────────────
-	if m.gitOverlay.IsActive() {
-		var cmd tea.Cmd
-		m.gitOverlay, cmd = m.gitOverlay.Update(msg)
-		return m, cmd
-	}
+		// ── Intercept Blame Popup ─────────────────────────────────────
+		if m.blamePopup.IsActive() {
+			var cmd tea.Cmd
+			m.blamePopup, cmd = m.blamePopup.Update(msg)
+			return m, cmd
+		}
 
-	// ── Intercept Search Overlay ───────────────────────────────────
-	if m.searchOverlay.IsActive() {
-		var cmd tea.Cmd
-		m.searchOverlay, cmd = m.searchOverlay.Update(msg)
-		return m, cmd
-	}
+		// ── Intercept File History Popup ───────────────────────────────
+		if m.fileHistoryPopup.IsActive() {
+			var cmd tea.Cmd
+			m.fileHistoryPopup, cmd = m.fileHistoryPopup.Update(msg)
+			return m, cmd
+		}
 
-	// ── Intercept Dialog keys ──────────────────────────────────────
-	if m.dialogMode != DialogNone {
-		return m.updateDialog(msg)
+		// ── Intercept Branches Popup ───────────────────────────────────
+		if m.branchesPopup.IsActive() {
+			var cmd tea.Cmd
+			m.branchesPopup, cmd = m.branchesPopup.Update(msg)
+			return m, cmd
+		}
+
+		// ── Intercept Git Overlay ──────────────────────────────────────
+		if m.gitOverlay.IsActive() {
+			var cmd tea.Cmd
+			m.gitOverlay, cmd = m.gitOverlay.Update(msg)
+			return m, cmd
+		}
+
+		// ── Intercept Search Overlay ───────────────────────────────────
+		if m.searchOverlay.IsActive() {
+			var cmd tea.Cmd
+			m.searchOverlay, cmd = m.searchOverlay.Update(msg)
+			return m, cmd
+		}
+
+		// ── Intercept Dialog keys ──────────────────────────────────────
+		if m.dialogMode != DialogNone {
+			return m.updateDialog(msg)
+		}
 	}
 
 	// ── Sorting ───────────────────────────────────────
@@ -913,8 +991,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case filelist.ArchiveRequestMsg:
 		dst := uniqueDst(filepath.Join(msg.Dir, archiveName(msg.Dir, msg.Names)), false)
-		m.statusMsg = "Archiving " + filepath.Base(dst) + "…"
-		return m, createArchive(msg.Dir, dst, msg.Names)
+		return m, archiveTask("Archive "+filepath.Base(dst), dst, false,
+			func(ctx context.Context) *exec.Cmd { return zipCommand(ctx, msg.Dir, dst, msg.Names) },
+			"Archived", len(msg.Names))
 
 	case filelist.ExtractRequestMsg:
 		if !IsArchive(msg.Path) {
@@ -927,24 +1006,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.statusMsg = "extract: " + err.Error()
 			return m, nil
 		}
-		m.statusMsg = "Extracting " + filepath.Base(msg.Path) + "…"
-		return m, extractArchive(msg.Path, destDir)
-
-	case archiveDoneMsg:
-		m.statusMsg = msg.status()
-		if msg.err == nil {
-			// Both directions create something new, so undo just has to
-			// remove it again.
-			op := OpCreateFile
-			if msg.isDir {
-				op = OpCreateDir
-			}
-			PushHistory(HistoryEvent{Op: op, Items: []HistoryItem{{Dst: msg.path, IsDir: msg.isDir}}})
-		} else if msg.isDir {
-			// A failed extraction leaves an empty directory behind.
-			_ = os.Remove(msg.path)
-		}
-		return m, m.listCmd(filelist.RefreshListMsg{})
+		src := msg.Path
+		return m, archiveTask("Extract "+filepath.Base(src), destDir, true,
+			func(ctx context.Context) *exec.Cmd { return unpackCommand(ctx, src, destDir) },
+			"Extracted", 1)
 
 	case filelist.CreateFileRequestMsg:
 		m.dialogMode = DialogNewFile
@@ -1196,6 +1261,13 @@ func (m Model) topPopup() (box string, x, y int, ok bool) {
 		m.historyPopup.SetSize(m.width*4/5, contentH*4/5)
 		box = m.historyPopup.View()
 	}
+	if m.systemPanel.IsActive() {
+		m.systemPanel.SetSize(m.width*9/10, contentH)
+		box = m.systemPanel.View()
+	}
+	if m.tagsPopup.IsActive() {
+		box = m.tagsPopup.View()
+	}
 	if m.settingsPopup.IsActive() {
 		m.settingsPopup.SetSize(m.width*4/5, contentH*4/5)
 		box = m.settingsPopup.View()
@@ -1239,6 +1311,79 @@ func (m Model) popupMouse(msg tea.MouseMsg) (local tea.MouseMsg, inside bool) {
 	inside = local.X >= 0 && local.Y >= 0 &&
 		local.X < lipgloss.Width(box) && local.Y < lipgloss.Height(box)
 	return local, inside
+}
+
+// finishArchive records a finished compress or extract run.
+func (m Model) finishArchive(msg archiveDoneMsg) (tea.Model, tea.Cmd) {
+	m.statusMsg = msg.status()
+	if msg.err == nil {
+		// Both directions create something new, so undo just has to
+		// remove it again.
+		op := OpCreateFile
+		if msg.isDir {
+			op = OpCreateDir
+		}
+		PushHistory(HistoryEvent{Op: op, Items: []HistoryItem{{Dst: msg.path, IsDir: msg.isDir}}})
+	} else if msg.isDir {
+		// A failed extraction leaves an empty directory behind.
+		_ = os.Remove(msg.path)
+	}
+	return m, m.listCmd(filelist.RefreshListMsg{})
+}
+
+// newWatcher starts the directory watcher, or returns nil where there is
+// none (polling then covers it).
+func newWatcher() watch.Watcher {
+	w, err := watch.New()
+	if err != nil {
+		return nil
+	}
+	return w
+}
+
+// updateWatch points the watcher at the current directory and the
+// folders opened in place in it.
+func (m *Model) updateWatch() {
+	if m.watcher == nil {
+		return
+	}
+	dirs := append([]string{m.currentPath}, m.filelist.ViewState().Expanded...)
+	key := strings.Join(dirs, "\x00")
+	if key == m.watching {
+		return
+	}
+	m.watching = key
+	m.watcher.Watch(dirs)
+}
+
+// dirsChanged reloads the list when a watched directory changed on disk,
+// and keeps listening.
+func (m Model) dirsChanged(msg watch.ChangedMsg) (tea.Model, tea.Cmd) {
+	cmds := []tea.Cmd{watch.Next(m.watcher)}
+	watched := map[string]bool{}
+	for _, w := range strings.Split(m.watching, "\x00") {
+		watched[w] = true
+	}
+	for _, d := range msg.Dirs {
+		if watched[d] {
+			m.updateLastDirMod(m.currentPath) // the poll need not reload it again
+			cmds = append(cmds, m.listCmd(filelist.RefreshListMsg{}))
+			m.refreshGit()
+			break
+		}
+	}
+	return m, tea.Batch(cmds...)
+}
+
+// isBackgroundResult reports whether msg is the result of background work
+// for the panels themselves, which no popup should intercept.
+func isBackgroundResult(msg tea.Msg) bool {
+	switch msg.(type) {
+	case filelist.EntriesLoadedMsg, filelist.DirChangedMsg, preview.ContentLoadedMsg,
+		preview.DirSizeComputedMsg, preview.AudioTickMsg, dirSizeResultMsg:
+		return true
+	}
+	return false
 }
 
 // ── Layout helpers ─────────────────────────────────────────────────────
@@ -1336,6 +1481,8 @@ func (m Model) modalActive() bool {
 		m.picker.IsActive() ||
 		m.settingsPopup.IsActive() ||
 		m.tasksPanel.IsActive() ||
+		m.systemPanel.IsActive() ||
+		m.tagsPopup.IsActive() ||
 		m.historyPopup.IsActive() ||
 		m.blamePopup.IsActive() ||
 		m.fileHistoryPopup.IsActive() ||
@@ -1786,70 +1933,6 @@ func uniqueDst(dst string, isDir bool) string {
 			return candidate
 		}
 	}
-}
-
-func (m Model) handlePaste(items []clipboard.Item, op clipboard.OpType) (tea.Model, tea.Cmd) {
-	var itemsDone []HistoryItem
-	var opType OpType
-	if op == clipboard.OpCut {
-		opType = OpMove
-	} else {
-		opType = OpCopy
-	}
-
-	conflict := config.Get().Files.PasteConflict
-	var skipped int
-
-	for _, item := range items {
-		dst := filepath.Join(m.currentPath, item.Entry.Name)
-		if _, taken := os.Stat(dst); taken == nil {
-			switch conflict {
-			case config.PasteSkip:
-				skipped++
-				continue
-			case config.PasteOverwrite:
-				// Move refuses to replace a directory, and CopyDir would
-				// merge into it; clearing the way first makes overwrite
-				// mean the same thing for both kinds.
-				if err := filesystem.Remove(dst, item.Entry.IsDir); err != nil {
-					m.statusMsg = "Paste error: " + err.Error()
-					return m, nil
-				}
-			default:
-				dst = uniqueDst(dst, item.Entry.IsDir)
-			}
-		}
-		var err error
-		if op == clipboard.OpCut {
-			err = filesystem.Move(item.Entry.Path, dst)
-		} else {
-			if item.Entry.IsDir {
-				err = filesystem.CopyDir(item.Entry.Path, dst)
-			} else {
-				err = filesystem.CopyFile(item.Entry.Path, dst)
-			}
-		}
-		if err != nil {
-			m.statusMsg = "Paste error: " + err.Error()
-			return m, nil
-		}
-		itemsDone = append(itemsDone, HistoryItem{Src: item.Entry.Path, Dst: dst, IsDir: item.Entry.IsDir})
-	}
-	if op == clipboard.OpCut {
-		clipboard.Clear()
-	}
-	if len(itemsDone) > 0 {
-		PushHistory(HistoryEvent{Op: opType, Items: itemsDone})
-	}
-	switch {
-	case skipped > 0 && len(itemsDone) == 0:
-		m.statusMsg = fmt.Sprintf("Nothing pasted — %d name(s) already taken", skipped)
-	case skipped > 0:
-		m.statusMsg = fmt.Sprintf("Pasted %d item(s), skipped %d", len(itemsDone), skipped)
-	default:
-		m.statusMsg = "Pasted successfully"
-	}
-	return m, m.listCmd(filelist.RefreshListMsg{})
 }
 
 // ── Vertical separator ────────────────────────────────────────────────

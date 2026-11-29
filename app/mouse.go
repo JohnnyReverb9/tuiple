@@ -132,6 +132,10 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		if middle {
 			return m.openTab(path, "")
 		}
+		// The ⏏ at the right edge of a volume's row ejects it.
+		if sidebar.Ejectable(path) && msg.X >= sidebarW-3 {
+			return m, func() tea.Msg { return sidebar.EjectMsg{Path: path} }
+		}
 		return m, func() tea.Msg { return sidebar.NavigateMsg{Path: path} }
 
 	// ── Preview ────────────────────────────────────────────────────

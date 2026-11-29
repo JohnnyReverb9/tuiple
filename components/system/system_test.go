@@ -1,0 +1,119 @@
+package system
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// drive feeds a command's messages back into the model until none are
+// left (ticks are dropped).
+func drive(t *testing.T, m Model, cmd tea.Cmd) Model {
+	t.Helper()
+	queue := []tea.Cmd{cmd}
+	for n := 0; len(queue) > 0 && n < 500; n++ {
+		c := queue[0]
+		queue = queue[1:]
+		if c == nil {
+			continue
+		}
+		switch msg := c().(type) {
+		case nil, procTickMsg:
+		case tea.BatchMsg:
+			queue = append(queue, msg...)
+		default:
+			var next tea.Cmd
+			m, next = m.Update(msg)
+			queue = append(queue, next)
+		}
+	}
+	return m
+}
+
+func TestProcessesAreRead(t *testing.T) {
+	list, err := readProcs()
+	if err != nil || len(list) < 2 {
+		t.Fatalf("readProcs = %d, %v", len(list), err)
+	}
+	self := false
+	for _, p := range list {
+		if p.PID == os.Getpid() {
+			self = true
+		}
+	}
+	if !self {
+		t.Error("own process not listed")
+	}
+}
+
+func TestDiskMeasuresAndSorts(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "big", "deep"), 0o755)
+	os.WriteFile(filepath.Join(dir, "big", "deep", "f"), make([]byte, 50000), 0o644)
+	os.MkdirAll(filepath.Join(dir, "small"), 0o755)
+	os.WriteFile(filepath.Join(dir, "small", "f"), make([]byte, 100), 0o644)
+	os.WriteFile(filepath.Join(dir, "mid.bin"), make([]byte, 5000), 0o644)
+
+	m := New()
+	m.SetSize(120, 30)
+	m = drive(t, m, m.Start(dir))
+	m.tab = TabDisk
+	var names []string
+	for _, e := range m.disk.entries {
+		if !e.Measured {
+			t.Fatalf("%s not measured", e.Name)
+		}
+		names = append(names, e.Name)
+	}
+	if strings.Join(names, ",") != "big,mid.bin,small" {
+		t.Fatalf("order = %v", names)
+	}
+	if total, _ := m.disk.total(); total != 55100 {
+		t.Fatalf("total = %d", total)
+	}
+
+	// The cursor stayed on the top row — the biggest item — while sizes
+	// came in. Enter opens it, Backspace comes back.
+	if m.disk.cursor != 0 {
+		t.Fatalf("cursor wandered to %d", m.disk.cursor)
+	}
+	m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = drive(t, m, cmd)
+	if m.disk.path != filepath.Join(dir, "big") {
+		t.Fatalf("path = %s", m.disk.path)
+	}
+	m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	m = drive(t, m, cmd)
+	if m.disk.path != dir {
+		t.Fatalf("back to %s", m.disk.path)
+	}
+	if !strings.Contains(m.View(), "big/") {
+		t.Fatal("view lacks the folder")
+	}
+}
+
+func TestTabsByKeyAndClick(t *testing.T) {
+	m := New()
+	m.SetSize(120, 30)
+	m = drive(t, m, m.Start(t.TempDir()))
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.tab != TabDisk {
+		t.Fatalf("tab = %d", m.tab)
+	}
+	// " Processes · Disk · Services": Services starts after
+	// 1 + len(" Processes ") + 1 + len(" Disk ") + 1.
+	m, _ = m.Update(tea.MouseMsg{X: 2 + 11 + 1 + 6 + 1 + 2, Y: 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.tab != TabServices {
+		t.Fatalf("tab after click = %d", m.tab)
+	}
+	if v := m.View(); !strings.Contains(v, "Services") {
+		t.Fatal("view broken")
+	}
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.IsActive() {
+		t.Fatal("Esc did not close")
+	}
+}
