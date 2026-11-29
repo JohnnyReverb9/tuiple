@@ -85,6 +85,13 @@ switch, restore — when uncommitted changes are in the way. Each branch shows h
 of or behind its upstream, a half-done merge or rebase can be continued or
 aborted from there, and outside a repository both panels offer `git init`.
 
+Long jobs — pushes, pulls, fetches — run in the background. While one runs, the
+right end of the status bar shows it with a spinner and git's own progress; for
+a few seconds after, how it ended. `&` (or a click on that corner) opens the
+list of background tasks with the output of each, and closing the window that
+started one does not lose it. Git status itself is read in the background too,
+so moving around a large repository never waits on git.
+
 Shortcuts keep working on a Cyrillic keyboard layout — `ф` acts as `a`, `Ж` as
 `:` — while typing (rename, search, commit messages) is never translated. Every
 binding can be changed from the settings file, and the help screen always shows
@@ -177,6 +184,7 @@ Search, view, system
 | `Ctrl+R` | Run a project command |
 | `S` | Shell here |
 | `,` | Settings |
+| `&` | Background tasks (pushes, pulls, fetches) |
 | `?` | Help |
 | `q` | Quit |
 

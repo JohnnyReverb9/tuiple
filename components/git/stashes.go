@@ -12,6 +12,8 @@ import (
 
 // stashTab holds all state for the Stashes tab.
 type stashTab struct {
+	loaded bool // read once its tab is shown
+
 	stashes []Stash
 	cursor  int
 
@@ -29,6 +31,7 @@ func newStashTab() stashTab { return stashTab{} }
 // ── Data loading & mutation ────────────────────────────────────────────
 
 func (m *Model) reloadStashes() {
+	m.stash.loaded = true
 	if m.root == "" {
 		return
 	}

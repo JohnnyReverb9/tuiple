@@ -159,6 +159,9 @@ func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) 
 	case keys.Settings:
 		m.settingsPopup.Start()
 		return m, nil, true
+	case keys.Tasks:
+		m.tasksPanel.Start()
+		return m, nil, true
 	case keys.SearchName:
 		return m, m.searchOverlay.Start(search.ModeNameSearch, m.projectRoot()), true
 	case keys.SearchContent:

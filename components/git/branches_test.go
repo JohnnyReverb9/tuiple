@@ -113,7 +113,7 @@ func TestRecentBranches(t *testing.T) {
 	sh(t, dir, "switch", "-q", "one")
 	sh(t, dir, "branch", "-q", "-D", "two")
 	// Current is "one"; newest first, deleted "two" dropped.
-	got := strings.Join(RecentBranches(dir, 5), ",")
+	got := strings.Join(RecentBranches(dir, 5, nil), ",")
 	if got != "three,main" {
 		t.Fatalf("RecentBranches = %q", got)
 	}
@@ -213,6 +213,7 @@ func TestLogMenuCheckout(t *testing.T) {
 	m.SetSize(120, 30)
 	m.Start(dir)
 	m.tab = TabLog
+	m.loadTab()
 	for i := 0; i < m.log.visibleCount(); i++ {
 		if c, _ := m.log.commitAt(i); c.Subject == "feature edit" {
 			m.log.cursor = i

@@ -97,6 +97,9 @@ func (m *Model) Start(repoPath string) tea.Cmd {
 		m.branch = branch
 	}
 	m.tracking, _ = Tracking(root)
+	// The log (a thousand commits and their graph) and the stashes load
+	// when their tab is first shown, so the panel opens on Commit at once.
+	m.log.loaded, m.stash.loaded = false, false
 	m.commit.status = ""
 	m.commit.statusErr = false
 	m.log.status = ""
@@ -104,9 +107,20 @@ func (m *Model) Start(repoPath string) tea.Cmd {
 	m.stash.status = ""
 	m.stash.statusErr = false
 	m.reloadCommit()
-	m.reloadLog()
-	m.reloadStashes()
 	return nil
+}
+
+// loadTab loads the shown tab's data the first time it is shown.
+func (m *Model) loadTab() {
+	if m.root == "" {
+		return
+	}
+	switch {
+	case m.tab == TabLog && !m.log.loaded:
+		m.reloadLog()
+	case m.tab == TabStashes && !m.stash.loaded:
+		m.reloadStashes()
+	}
 }
 
 // Stop closes the overlay.
@@ -116,6 +130,12 @@ func (m *Model) Stop() { m.active = false }
 // chance to consume the message; if they decline, fallback handling
 // (tab cycling, number jumps, close) runs.
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	next.loadTab()
+	return next, cmd
+}
+
+func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	if !m.active {
 		return m, nil
 	}

@@ -24,6 +24,8 @@ const (
 
 // logTab holds all state for the Log tab.
 type logTab struct {
+	loaded bool // read once its tab is shown
+
 	commits     []Commit
 	cursor      int // index into the *visible* list (filtered when filter is active)
 	detail      string
@@ -136,6 +138,7 @@ func newLogTab() logTab {
 // ── Data loading & mutation ────────────────────────────────────────────
 
 func (m *Model) reloadLog() {
+	m.log.loaded = true
 	if m.root == "" {
 		return
 	}

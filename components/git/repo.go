@@ -154,6 +154,12 @@ func HeadState(repo string) Head {
 		h.Unborn = true
 		h.Detached = false
 	}
+	// The markers of an operation in progress live in this worktree's git
+	// directory: one call finds it, the rest is looking at files.
+	gitDir, err := run(repo, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return h
+	}
 	markers := []struct{ path, op string }{
 		{"rebase-merge", "rebase"},
 		{"rebase-apply", "rebase"},
@@ -162,11 +168,7 @@ func HeadState(repo string) Head {
 		{"REVERT_HEAD", "revert"},
 	}
 	for _, mk := range markers {
-		p, err := run(repo, "rev-parse", "--path-format=absolute", "--git-path", mk.path)
-		if err != nil {
-			continue
-		}
-		if _, err := os.Stat(p); err == nil {
+		if _, err := os.Stat(filepath.Join(gitDir, mk.path)); err == nil {
 			h.Op = mk.op
 			break
 		}
@@ -527,8 +529,10 @@ func SmartSwitch(repo string, b Branch) (local string, conflicted bool, err erro
 }
 
 // RecentBranches returns up to n local branches most recently checked
-// out (newest first, from the reflog), excluding the current one.
-func RecentBranches(repo string, n int) []string {
+// out (newest first, from the reflog), excluding the current one. local,
+// when given, is the set of local branch names, which spares a git call per
+// candidate to check that it still exists.
+func RecentBranches(repo string, n int, local map[string]bool) []string {
 	out, err := run(repo, "reflog", "--format=%gs", "-n", "300", "HEAD")
 	if err != nil {
 		return nil
@@ -548,7 +552,7 @@ func RecentBranches(repo string, n int) []string {
 				continue
 			}
 			seen[name] = true
-			if _, err := run(repo, "rev-parse", "-q", "--verify", "refs/heads/"+name); err == nil {
+			if exists(repo, name, local) {
 				recent = append(recent, name)
 				if len(recent) == n {
 					return recent
@@ -557,6 +561,14 @@ func RecentBranches(repo string, n int) []string {
 		}
 	}
 	return recent
+}
+
+func exists(repo, branch string, local map[string]bool) bool {
+	if local != nil {
+		return local[branch]
+	}
+	_, err := run(repo, "rev-parse", "-q", "--verify", "refs/heads/"+branch)
+	return err == nil
 }
 
 // CreateBranchFrom creates `name` at `start` and switches to it.
@@ -597,11 +609,11 @@ func DeleteBranch(repo, name string, force bool) error {
 }
 
 // DeleteRemoteBranch deletes the remote branch b on its remote.
-func DeleteRemoteBranch(repo string, b Branch) (string, error) {
+func DeleteRemoteBranch(repo string, b Branch, progress ...Progress) (string, error) {
 	if !b.IsRemote || b.Remote == "" {
 		return "", fmt.Errorf("not a remote branch: %q", b.Name)
 	}
-	return runWithOutput(repo, "push", b.Remote, "--delete", b.LocalName())
+	return runProgress(repo, first(progress), "push", b.Remote, "--delete", b.LocalName())
 }
 
 // RenameBranch renames a local branch. If `from` is empty the current
@@ -749,7 +761,7 @@ func ResetTo(repo, hash, mode string) error {
 // hint into the status bar we detect the case and transparently rerun
 // the push with --set-upstream to the branch's push remote (see
 // PushRemote), so it also works when the remote is not called "origin".
-func Push(repo string) (string, error) {
+func Push(repo string, progress ...Progress) (string, error) {
 	h := HeadState(repo)
 	if h.Detached {
 		return "", fmt.Errorf("HEAD is detached — check out a branch to push")
@@ -760,7 +772,7 @@ func Push(repo string) (string, error) {
 	if names, _ := RemoteNames(repo); len(names) == 0 {
 		return "", ErrNoRemote
 	}
-	out, err := runWithOutput(repo, "push")
+	out, err := runProgress(repo, first(progress), "push")
 	if err == nil {
 		return out, nil
 	}
@@ -772,29 +784,29 @@ func Push(repo string) (string, error) {
 	if rerr != nil {
 		return out, rerr
 	}
-	return runWithOutput(repo, "push", "--set-upstream", remote, h.Branch)
+	return runProgress(repo, first(progress), "push", "--set-upstream", remote, h.Branch)
 }
 
 // Pull pulls from the upstream remote (merging or rebasing, as the
 // user's pull.rebase says) and returns combined output for status
 // reporting.
-func Pull(repo string) (string, error) {
-	return runWithOutput(repo, "pull")
+func Pull(repo string, progress ...Progress) (string, error) {
+	return runProgress(repo, first(progress), "pull")
 }
 
 // PullRebase pulls and rebases local commits on top of the upstream —
 // the way out when a plain pull reports divergent branches.
-func PullRebase(repo string) (string, error) {
-	return runWithOutput(repo, "pull", "--rebase")
+func PullRebase(repo string, progress ...Progress) (string, error) {
+	return runProgress(repo, first(progress), "pull", "--rebase")
 }
 
 // Fetch fetches from all remotes and returns combined output for status
 // reporting.
-func Fetch(repo string) (string, error) {
+func Fetch(repo string, progress ...Progress) (string, error) {
 	if names, _ := RemoteNames(repo); len(names) == 0 {
 		return "", ErrNoRemote
 	}
-	return runWithOutput(repo, "fetch", "--all", "--prune")
+	return runProgress(repo, first(progress), "fetch", "--all", "--prune")
 }
 
 // StashShow returns the patch for a single stash entry (e.g. "stash@{0}").

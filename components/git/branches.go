@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
@@ -96,13 +97,6 @@ type opDoneMsg struct {
 	err    error
 }
 
-func opCmd(op opKind, target string, fn func() (string, error)) tea.Cmd {
-	return func() tea.Msg {
-		out, err := fn()
-		return opDoneMsg{op: op, target: target, out: out, err: err}
-	}
-}
-
 // BranchesPopup is a standalone overlay with three views: branches
 // (checkout / create / delete / rename / merge / rebase / track / push /
 // pull), remotes (add / edit URL / rename / remove / fetch / open) and
@@ -150,7 +144,8 @@ type BranchesPopup struct {
 	// mutating keys are no-ops in this state so we never end up with two
 	// `git` processes fighting for .git/index.lock. Navigation, filter,
 	// view switching and closing the popup remain available.
-	busy string // "" when idle, otherwise a label such as "Pushing"
+	busy     string // "" when idle, otherwise a label such as "Pushing"
+	busyRepo string // repository the running operation works on
 
 	width  int
 	height int
@@ -188,7 +183,13 @@ func (m *BranchesPopup) Start(path string) tea.Cmd {
 	m.statusErr = false
 	m.pending = pendingNone
 	m.pendingName = ""
-	m.busy = ""
+	// A push started before the popup was closed may still be running in
+	// the background: keep saying so, and keep the lock, until it ends.
+	if m.busy != "" && m.busyRepoIs(path) {
+		m.status = m.busy + "… still running — & shows its progress"
+	} else {
+		m.busy = ""
+	}
 	m.inputMode = branchesInputNone
 	m.draft = ""
 	m.compare = nil
@@ -229,7 +230,13 @@ func (m *BranchesPopup) reload() {
 	}
 	m.loadErr = nil
 	m.branches = branches
-	m.recent = RecentBranches(m.repo, 5)
+	local := make(map[string]bool, len(m.branches))
+	for _, br := range m.branches {
+		if !br.IsRemote {
+			local[br.Name] = true
+		}
+	}
+	m.recent = RecentBranches(m.repo, 5, local)
 	m.remotes, _ = Remotes(m.repo)
 	m.tags, _ = ListTags(m.repo)
 	m.applyFilter()
@@ -850,10 +857,74 @@ func (m *BranchesPopup) doDeleteTag(name string) {
 
 // ── Async operations ──────────────────────────────────────────────────
 
-func (m *BranchesPopup) startOp(op opKind, target string, fn func() (string, error)) tea.Cmd {
+// opTitles name operations in the background-tasks list.
+var opTitles = map[opKind]string{
+	opPush:               "Push",
+	opPull:               "Pull",
+	opPullRebase:         "Pull (rebase)",
+	opFetch:              "Fetch all remotes",
+	opFetchRemote:        "Fetch %s",
+	opAddRemote:          "Add remote %s",
+	opPushTag:            "Push tag %s",
+	opDeleteRemoteBranch: "Delete remote %s",
+}
+
+// startOp runs a network operation as a background task: its progress
+// shows in the status bar and the tasks panel (&), and its result comes
+// back to the popup as an opDoneMsg, even if the popup was closed.
+func (m *BranchesPopup) startOp(op opKind, target string, fn func(Progress) (string, error)) tea.Cmd {
 	m.busy = opBusyLabels[op]
-	m.setStatus(m.busy+"...", false)
-	return opCmd(op, target, fn)
+	m.busyRepo = m.repo
+	m.setStatus(m.busy+"… — & shows its progress", false)
+	title := opTitles[op]
+	if strings.Contains(title, "%s") {
+		title = fmt.Sprintf(title, target)
+	} else if m.head.Branch != "" {
+		title += " " + m.head.Branch
+	}
+	// The board gets the short summary or error; the popup gets git's
+	// own output and error, which it knows how to read.
+	var out string
+	var gitErr error
+	return tasks.Run(title,
+		func(report tasks.Report) (string, error) {
+			out, gitErr = fn(Progress(report))
+			if gitErr != nil {
+				return "", errors.New(shortGitError(gitErr))
+			}
+			return opSummary(op, target, out), nil
+		},
+		func(string, error) tea.Msg {
+			return opDoneMsg{op: op, target: target, out: out, err: gitErr}
+		})
+}
+
+// busyRepoIs reports whether the running operation belongs to the
+// repository at path.
+func (m BranchesPopup) busyRepoIs(path string) bool {
+	root, err := FindRoot(path)
+	return err == nil && root == m.busyRepo
+}
+
+// opSummary is the one line that tells how an operation went.
+func opSummary(op opKind, target, out string) string {
+	switch op {
+	case opPush:
+		return parsePushOutput(out)
+	case opPull, opPullRebase:
+		return parsePullOutput(out)
+	case opFetch:
+		return parseFetchOutput(out)
+	case opFetchRemote:
+		return target + ": " + parseFetchOutput(out)
+	case opAddRemote:
+		return "added remote " + target + " and fetched it"
+	case opPushTag:
+		return "pushed tag " + target
+	case opDeleteRemoteBranch:
+		return "deleted remote " + target
+	}
+	return "done"
 }
 
 func (m *BranchesPopup) finishOp(r opDoneMsg) {
@@ -863,22 +934,7 @@ func (m *BranchesPopup) finishOp(r opDoneMsg) {
 		m.reload()
 		return
 	}
-	switch r.op {
-	case opPush:
-		m.setStatus(parsePushOutput(r.out), false)
-	case opPull, opPullRebase:
-		m.setStatus(parsePullOutput(r.out), false)
-	case opFetch:
-		m.setStatus(parseFetchOutput(r.out), false)
-	case opFetchRemote:
-		m.setStatus(r.target+": "+parseFetchOutput(r.out), false)
-	case opAddRemote:
-		m.setStatus("added remote "+r.target+" and fetched it", false)
-	case opPushTag:
-		m.setStatus("pushed tag "+r.target, false)
-	case opDeleteRemoteBranch:
-		m.setStatus("deleted remote "+r.target, false)
-	}
+	m.setStatus(opSummary(r.op, r.target, r.out), false)
 	m.reload()
 }
 
@@ -1035,17 +1091,15 @@ func (m *BranchesPopup) setStatus(s string, isErr bool) {
 // Update handles keyboard input for the popup. Returns the new model and
 // any commands the runtime should execute (e.g. textinput blink).
 func (m BranchesPopup) Update(msg tea.Msg) (BranchesPopup, tea.Cmd) {
-	if !m.active {
-		return m, nil
-	}
-
-	// Async results can arrive while the user is in any mode (filter,
-	// pending confirm, regular nav), so they live outside the key switch.
-	// The busy flag is cleared here so the "Pushing..." lock is released
-	// exactly when the underlying git command has finished.
+	// The result of a background operation lands even when the popup is
+	// closed: the app routes it here so the lock is released and the
+	// lists are fresh next time.
 	if r, ok := msg.(opDoneMsg); ok {
 		m.finishOp(r)
 		return m, changed
+	}
+	if !m.active {
+		return m, nil
 	}
 	if mouse, ok := msg.(tea.MouseMsg); ok {
 		return m.handleMouse(mouse)
@@ -1122,7 +1176,7 @@ func (m BranchesPopup) Update(msg tea.Msg) (BranchesPopup, tea.Cmd) {
 		m.setStatus("reloaded", false)
 		return m, nil
 	case "F":
-		return m, m.startOp(opFetch, "", func() (string, error) { return Fetch(m.repo) })
+		return m, m.startOp(opFetch, "", func(p Progress) (string, error) { return Fetch(m.repo, p) })
 	case "C":
 		if m.head.Op != "" {
 			m.doContinue()
@@ -1211,11 +1265,11 @@ func (m BranchesPopup) updateBranchesKey(key string) (BranchesPopup, tea.Cmd) {
 	case "t":
 		m.doTrack()
 	case "P":
-		return m, m.startOp(opPush, "", func() (string, error) { return Push(m.repo) })
+		return m, m.startOp(opPush, "", func(p Progress) (string, error) { return Push(m.repo, p) })
 	case "p":
-		return m, m.startOp(opPull, "", func() (string, error) { return Pull(m.repo) })
+		return m, m.startOp(opPull, "", func(p Progress) (string, error) { return Pull(m.repo, p) })
 	case "U":
-		return m, m.startOp(opPullRebase, "", func() (string, error) { return PullRebase(m.repo) })
+		return m, m.startOp(opPullRebase, "", func(p Progress) (string, error) { return PullRebase(m.repo, p) })
 	}
 	return m, nil
 }
@@ -1247,7 +1301,7 @@ func (m BranchesPopup) updateRemotesKey(key string) (BranchesPopup, tea.Cmd) {
 	case "f":
 		if r, ok := m.selectedRemote(); ok {
 			name := r.Name
-			return m, m.startOp(opFetchRemote, name, func() (string, error) { return FetchRemote(m.repo, name) })
+			return m, m.startOp(opFetchRemote, name, func(p Progress) (string, error) { return FetchRemote(m.repo, name, p) })
 		}
 	case "o":
 		m.doOpenRemote()
@@ -1280,7 +1334,7 @@ func (m BranchesPopup) updateTagsKey(key string) (BranchesPopup, tea.Cmd) {
 	case "P":
 		if t, ok := m.selectedTag(); ok {
 			name := t.Name
-			return m, m.startOp(opPushTag, name, func() (string, error) { return PushTag(m.repo, name) })
+			return m, m.startOp(opPushTag, name, func(p Progress) (string, error) { return PushTag(m.repo, name, p) })
 		}
 	}
 	return m, nil
@@ -1342,7 +1396,7 @@ func (m BranchesPopup) updateInput(msg tea.Msg) (BranchesPopup, tea.Cmd) {
 					return m, nil
 				}
 				return m, tea.Batch(
-					m.startOp(opAddRemote, draft, func() (string, error) { return AddRemote(m.repo, draft, url) }),
+					m.startOp(opAddRemote, draft, func(p Progress) (string, error) { return AddRemote(m.repo, draft, url, p) }),
 					changed,
 				)
 			case branchesInputRemoteSetURL:
@@ -1395,7 +1449,7 @@ func (m BranchesPopup) updatePending(msg tea.Msg) (BranchesPopup, tea.Cmd) {
 		case pendingDeleteRemoteBranch:
 			b := m.pendingItem
 			repo := m.repo
-			return m, m.startOp(opDeleteRemoteBranch, b.Name, func() (string, error) { return DeleteRemoteBranch(repo, b) })
+			return m, m.startOp(opDeleteRemoteBranch, b.Name, func(p Progress) (string, error) { return DeleteRemoteBranch(repo, b, p) })
 		case pendingRemoveRemote:
 			m.doRemoveRemote(name)
 		case pendingDeleteTag:
@@ -1822,4 +1876,13 @@ func (m BranchesPopup) renderFooter(w int) string {
 		lines[i] = style.Render(truncatePlain(l, w))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// IsPopupResult reports whether msg is the result of an operation the
+// branches popup started. The app hands those to the popup even when it
+// is closed, so a push that finishes after the popup was dismissed still
+// updates it.
+func IsPopupResult(msg tea.Msg) bool {
+	_, ok := msg.(opDoneMsg)
+	return ok
 }

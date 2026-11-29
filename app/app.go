@@ -25,6 +25,7 @@ import (
 	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
 	"github.com/JohnnyReverb9/tuiple/keys"
+	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
@@ -69,59 +70,66 @@ func (m *Model) stampPreview(entry *filesystem.FileEntry) {
 // is not inside a repo all git state is cleared.
 func (m *Model) refreshGit() {
 	if !config.Get().Git.Enabled {
-		m.gitRoot = ""
-		m.gitBranch = ""
-		m.gitFileStat = nil
-		m.gitDirHas = nil
-		m.filelist.SetGitState(nil, nil)
-		m.preview.SetGitState(nil)
+		m.applyGitSnapshot(git.Snapshot{}, false)
 		return
 	}
-	root, err := git.FindRoot(m.currentPath)
-	if err != nil {
-		m.gitRoot = ""
-		m.gitBranch = ""
+	// The git calls run in the background (see gitRefreshCmd): asking
+	// for a refresh only marks it wanted, and Update starts one when none
+	// is in flight. Navigating a big repository no longer waits on git.
+	m.gitWanted = true
+}
+
+// gitSnapshotMsg carries a background git refresh back.
+type gitSnapshotMsg struct {
+	path string
+	snap git.Snapshot
+	err  error
+}
+
+// gitRefreshCmd reads the repository of the current directory in the
+// background. A known root is reused while the directory is still inside
+// it, which saves one of the two git calls.
+func (m *Model) gitRefreshCmd() tea.Cmd {
+	m.gitWanted = false
+	m.gitInFlight = true
+	path, root := m.currentPath, m.gitRoot
+	if root == "" || (path != root && !strings.HasPrefix(path, root+string(filepath.Separator))) {
+		root = ""
+	}
+	return func() tea.Msg {
+		snap, err := git.TakeSnapshot(path, root)
+		return gitSnapshotMsg{path: path, snap: snap, err: err}
+	}
+}
+
+// applyGitSnapshot pushes a repository snapshot into the file list, the
+// preview and the status bar; ok false clears them (not a repository, or
+// git switched off).
+func (m *Model) applyGitSnapshot(snap git.Snapshot, ok bool) {
+	if !ok {
+		m.gitRoot, m.gitBranch = "", ""
 		m.gitAhead, m.gitBehind = 0, 0
-		m.gitFileStat = nil
-		m.gitDirHas = nil
+		m.gitFileStat, m.gitDirHas = nil, nil
 		m.filelist.SetGitState(nil, nil)
 		m.preview.SetGitState(nil)
 		return
 	}
-	prevRoot, prevBranch := m.gitRoot, m.gitBranch
-	m.gitRoot = root
-	if br, err := git.CurrentBranch(root); err == nil {
-		m.gitBranch = br
-	} else {
-		m.gitBranch = ""
-	}
+	root := snap.Root
 	// Arriving in a repository is arriving at a project, and projects
 	// are what the recent list is for.
-	if root != prevRoot {
+	if root != m.gitRoot {
 		TouchRecent(root, true)
 	}
-	// How far the branch is from its upstream costs two more git calls
-	// and only changes on a commit, fetch or push — so it is re-read when
-	// the branch changes and otherwise every few seconds, not every poll.
-	if root != prevRoot || m.gitBranch != prevBranch || time.Since(m.lastTracking) > 5*time.Second {
-		m.lastTracking = time.Now()
-		if info, err := git.Tracking(root); err == nil {
-			m.gitAhead, m.gitBehind = info.Ahead, info.Behind
-		}
-	}
-	changes, _ := git.Status(root)
-	fileStat := make(map[string]string, len(changes))
-	dirHas := make(map[string]struct{}, len(changes))
-	for _, c := range changes {
-		abs := filepath.Join(root, c.Path)
-		fileStat[abs] = string(c.IndexStatus) + string(c.WorktreeStatus)
-		parent := filepath.Dir(abs)
-		for {
-			if parent == root || parent == "/" || parent == "." || parent == "" {
-				break
-			}
-			if !strings.HasPrefix(parent, root) {
-				break
+	m.gitRoot, m.gitBranch = root, snap.Branch
+	m.gitAhead, m.gitBehind = snap.Ahead, snap.Behind
+	fileStat := make(map[string]string, len(snap.Files))
+	dirHas := make(map[string]struct{}, len(snap.Files))
+	for rel, code := range snap.Files {
+		abs := filepath.Join(root, rel)
+		fileStat[abs] = code
+		for parent := filepath.Dir(abs); parent != root && strings.HasPrefix(parent, root); {
+			if _, seen := dirHas[parent]; seen {
+				break // the rest of the way up is already marked
 			}
 			dirHas[parent] = struct{}{}
 			next := filepath.Dir(parent)
@@ -131,8 +139,7 @@ func (m *Model) refreshGit() {
 			parent = next
 		}
 	}
-	m.gitFileStat = fileStat
-	m.gitDirHas = dirHas
+	m.gitFileStat, m.gitDirHas = fileStat, dirHas
 	m.filelist.SetGitState(fileStat, dirHas)
 	m.preview.SetGitState(fileStat)
 }
@@ -238,6 +245,17 @@ type Model struct {
 	// Free space on the current volume, for the status bar.
 	diskFree   int64
 	diskFreeOK bool
+
+	// tasks records background jobs (pushes, fetches…); tasksPanel lists
+	// them; tasksTicking is set while the spinner's timer runs.
+	tasks        tasks.Board
+	tasksPanel   tasksPanel
+	tasksTicking bool
+
+	// gitWanted asks for a background git refresh; gitInFlight is set
+	// while one runs, so refreshes never pile up.
+	gitWanted   bool
+	gitInFlight bool
 
 	// sessionDirty is set when the open tabs changed and cleared when
 	// they have been written to disk.
@@ -385,6 +403,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		model.statusAt = time.Now()
 	}
 	model.sidebar.SetCurrent(model.currentPath)
+	if model.gitWanted && !model.gitInFlight {
+		cmd = tea.Batch(cmd, model.gitRefreshCmd())
+	}
 	return model, cmd
 }
 
@@ -489,6 +510,31 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refreshGit()
 		return m, nil
 	}
+	if res, ok := msg.(gitSnapshotMsg); ok {
+		m.gitInFlight = false
+		switch {
+		case res.path != m.currentPath:
+			m.gitWanted = true // the list moved on meanwhile; read again
+		case res.err != nil:
+			m.applyGitSnapshot(git.Snapshot{}, false)
+		default:
+			m.applyGitSnapshot(res.snap, true)
+		}
+		return m, nil
+	}
+
+	// ── Background tasks ───────────────────────────────────────────
+	// Task events and the results they hand back are not keyboard input:
+	// they are handled whatever popup is open, and a git result reaches
+	// the branches popup even after it was closed.
+	if cmd, ok := m.handleTaskMsg(msg); ok {
+		return m, cmd
+	}
+	if git.IsPopupResult(msg) {
+		var cmd tea.Cmd
+		m.branchesPopup, cmd = m.branchesPopup.Update(msg)
+		return m, cmd
+	}
 
 	// ── Mouse over a popup ─────────────────────────────────────────
 	// Popups get the event in their own coordinates. Only presses and
@@ -526,6 +572,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if chosen, ok := msg.(picker.ChosenMsg); ok {
 		return m.picked(chosen)
+	}
+
+	// ── Intercept the background tasks panel ───────────────────────
+	if m.tasksPanel.IsActive() {
+		var cmd tea.Cmd
+		m.tasksPanel, cmd = m.tasksPanel.Update(msg, m.tasks)
+		return m, cmd
 	}
 
 	// ── Intercept Settings Popup ───────────────────────────────────
@@ -1132,6 +1185,10 @@ func (m Model) topPopup() (box string, x, y int, ok bool) {
 		m.settingsPopup.SetSize(m.width*4/5, contentH*4/5)
 		box = m.settingsPopup.View()
 	}
+	if m.tasksPanel.IsActive() {
+		m.tasksPanel.SetSize(min(m.width-4, 110), contentH*3/4)
+		box = m.tasksPanel.View(m.tasks)
+	}
 	if m.picker.IsActive() {
 		m.picker.SetSize(m.width, contentH)
 		box = m.picker.View()
@@ -1263,6 +1320,7 @@ func (m Model) modalActive() bool {
 		m.filelist.IsFiltering() ||
 		m.picker.IsActive() ||
 		m.settingsPopup.IsActive() ||
+		m.tasksPanel.IsActive() ||
 		m.historyPopup.IsActive() ||
 		m.blamePopup.IsActive() ||
 		m.fileHistoryPopup.IsActive() ||

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/JohnnyReverb9/tuiple/components/filelist"
 	"github.com/JohnnyReverb9/tuiple/components/sidebar"
@@ -37,6 +38,15 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	press := msg.Action == tea.MouseActionPress &&
 		(msg.Button == tea.MouseButtonLeft || msg.Button == tea.MouseButtonMiddle)
 	if !wheel && !press {
+		return m, nil
+	}
+
+	// The status bar's right end is the background-tasks corner; a click
+	// there opens the panel, as in an IDE.
+	if press && msg.Y == m.height-1 {
+		if ind := m.tasksIndicator(); ind != "" && msg.X >= m.width-1-lipgloss.Width(ind) {
+			m.tasksPanel.Start()
+		}
 		return m, nil
 	}
 

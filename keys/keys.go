@@ -43,6 +43,7 @@ const (
 	SearchName    Action = "search-name"
 	SearchContent Action = "search-content"
 	GitPanel      Action = "git-panel"
+	Tasks         Action = "background-tasks"
 	Branches      Action = "branches"
 	Bookmark      Action = "bookmark"
 	SortMenu      Action = "sort-menu"
@@ -206,6 +207,7 @@ var Defaults = []Binding{
 	{ToggleSidebar, ScopeGlobal, []string{"B"}, "Show / hide the sidebar", "System & Options", ""},
 	{TogglePreview, ScopeGlobal, []string{"V"}, "Show / hide the preview", "System & Options", ""},
 	{Settings, ScopeGlobal, []string{","}, "Settings", "System & Options", ""},
+	{Tasks, ScopeGlobal, []string{"&"}, "Background tasks (pushes, fetches…)", "System & Options", ""},
 	{Run, ScopeGlobal, []string{"ctrl+r"}, "Run a project command (make, npm, go…)", "System & Options", "Ctrl+R"},
 	{Shell, ScopeGlobal, []string{"S"}, "Open a shell here", "System & Options", ""},
 	{Help, ScopeGlobal, []string{"?"}, "Keyboard shortcuts", "System & Options", ""},

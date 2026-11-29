@@ -227,6 +227,10 @@ func (m Model) renderStatusBar() string {
 	if m.diskFreeOK {
 		right = append(right, theme.StatusInfo.Render(filesystem.FormatSize(m.diskFree)+" free"))
 	}
+	// Background tasks take the far corner, where an IDE puts them.
+	if ind := m.tasksIndicator(); ind != "" {
+		right = append(right, ind)
+	}
 
 	leftStr := " " + strings.Join(left, sep)
 	rightStr := strings.Join(right, sep) + " "

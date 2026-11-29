@@ -71,11 +71,11 @@ func Remotes(repo string) ([]Remote, error) {
 }
 
 // AddRemote adds a remote and fetches it, so its branches show up at once.
-func AddRemote(repo, name, url string) (string, error) {
+func AddRemote(repo, name, url string, progress ...Progress) (string, error) {
 	if _, err := run(repo, "remote", "add", name, url); err != nil {
 		return "", err
 	}
-	return runWithOutput(repo, "fetch", "--prune", name)
+	return runProgress(repo, first(progress), "fetch", "--prune", name)
 }
 
 // SetRemoteURL changes the URL of a remote (fetch and push).
@@ -97,8 +97,8 @@ func RemoveRemote(repo, name string) error {
 }
 
 // FetchRemote fetches a single remote, pruning deleted branches.
-func FetchRemote(repo, name string) (string, error) {
-	return runWithOutput(repo, "fetch", "--prune", name)
+func FetchRemote(repo, name string, progress ...Progress) (string, error) {
+	return runProgress(repo, first(progress), "fetch", "--prune", name)
 }
 
 // PushRemote picks the remote a new branch is pushed to: the branch's own
@@ -214,11 +214,11 @@ func DeleteTag(repo, name string) error {
 }
 
 // PushTag pushes one tag to the current branch's push remote.
-func PushTag(repo, name string) (string, error) {
+func PushTag(repo, name string, progress ...Progress) (string, error) {
 	branch, _ := CurrentBranch(repo)
 	remote, err := PushRemote(repo, branch)
 	if err != nil {
 		return "", err
 	}
-	return runWithOutput(repo, "push", remote, "refs/tags/"+name)
+	return runProgress(repo, first(progress), "push", remote, "refs/tags/"+name)
 }

@@ -1,11 +1,15 @@
 package git
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -65,20 +69,106 @@ func runWithStdin(repo, stdin string, args ...string) (string, error) {
 // that callers can inspect git's full error message (e.g. to detect the
 // "no upstream branch" hint and silently retry with --set-upstream).
 func runWithOutput(repo string, args ...string) (string, error) {
+	return runProgress(repo, nil, args...)
+}
+
+// Progress receives how far a network operation got: p is 0..1 within
+// git's current phase ("Writing objects: 45%"), or -1 for a line without
+// a percentage; line is git's own progress line.
+type Progress func(p float64, line string)
+
+// first returns the optional progress callback of a variadic parameter.
+func first(progress []Progress) Progress {
+	if len(progress) > 0 {
+		return progress[0]
+	}
+	return nil
+}
+
+var percentRe = regexp.MustCompile(`(\d+)%`)
+
+// runProgress is runWithOutput that, given a callback, asks git for its
+// progress meter (--progress, right after the subcommand) and reports each
+// line of it as it comes. git redraws the meter with carriage returns;
+// those intermediate states are reported but kept out of the output.
+func runProgress(repo string, report Progress, args ...string) (string, error) {
+	if report != nil && len(args) > 0 {
+		switch args[0] {
+		case "push", "fetch", "pull", "clone":
+			args = append([]string{args[0], "--progress"}, args[1:]...)
+		}
+	}
 	cmd := exec.Command("git", args...)
 	cmd.Dir = repo
 	// Never let git take over the terminal from the TUI: no credential
 	// prompts on /dev/tty (fail instead) and no editor for --continue.
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true")
+
 	var combined bytes.Buffer
-	cmd.Stdout = &combined
-	cmd.Stderr = &combined
-	runErr := cmd.Run()
+	var runErr error
+	if report == nil {
+		cmd.Stdout = &combined
+		cmd.Stderr = &combined
+		runErr = cmd.Run()
+	} else {
+		pr, pw := io.Pipe()
+		cmd.Stdout = pw
+		cmd.Stderr = pw
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			readProgress(pr, &combined, report)
+		}()
+		runErr = cmd.Run()
+		pw.Close()
+		<-done
+	}
 	out := strings.TrimSpace(combined.String())
 	if runErr != nil {
 		return out, newError(args, out, runErr)
 	}
 	return out, nil
+}
+
+// readProgress splits git's output on \n and \r, reports every piece,
+// and keeps only the \n-terminated ones in out.
+func readProgress(r io.Reader, out *bytes.Buffer, report Progress) {
+	br := bufio.NewReader(r)
+	var seg []byte
+	for {
+		b, err := br.ReadByte()
+		if err != nil {
+			if len(seg) > 0 {
+				out.Write(seg)
+				reportLine(string(seg), report)
+			}
+			return
+		}
+		if b != '\n' && b != '\r' {
+			seg = append(seg, b)
+			continue
+		}
+		line := string(seg)
+		seg = seg[:0]
+		if b == '\n' {
+			out.WriteString(line + "\n")
+		}
+		reportLine(line, report)
+	}
+}
+
+func reportLine(line string, report Progress) {
+	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "remote:"))
+	if line == "" {
+		return
+	}
+	p := -1.0
+	if m := percentRe.FindStringSubmatch(line); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			p = float64(n) / 100
+		}
+	}
+	report(p, line)
 }
 
 func runRawStdin(repo, stdin string, args ...string) ([]byte, error) {
