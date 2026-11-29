@@ -560,6 +560,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.infoBox = ""
 			return m, nil
 		case tea.MouseMsg:
+			if mouse := msg.(tea.MouseMsg); mouse.Action == tea.MouseActionPress {
+				m.infoBox = "" // a click closes it, like any key
+			}
 			return m, nil
 		}
 	}
@@ -663,6 +666,18 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// ── Mouse ──────────────────────────────────────────────────────
 	case tea.MouseMsg:
 		if m.showHelp {
+			// Row 2 is the tab bar: " Navigate · Files · Git".
+			if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && msg.Y == 2 {
+				pos := 1
+				for i, t := range []string{"Navigate", "Files", "Git"} {
+					if w := len(t) + 2; msg.X >= pos && msg.X < pos+w {
+						m.helpTabIdx = i
+						break
+					} else {
+						pos += w + 1
+					}
+				}
+			}
 			return m, nil
 		}
 		return m.handleMouse(msg)

@@ -57,7 +57,9 @@ func (h SettingsPopup) handleMouse(msg tea.MouseMsg) (SettingsPopup, tea.Cmd) {
 	now := time.Now()
 	double := h.lastClick == i && now.Sub(h.lastClickAt) <= doubleClickWindow
 	h.lastClick, h.lastClickAt = i, now
-	if !double && msg.X < settingsValueX {
+	// A checkbox row flips wherever it is clicked, as in macOS settings;
+	// other rows change on a click on their value or a double click.
+	if !double && msg.X < settingsValueX && rows[i].kind != settingToggle {
 		return h, nil
 	}
 	h.lastClick = -1

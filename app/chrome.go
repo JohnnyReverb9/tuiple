@@ -202,9 +202,30 @@ func (m Model) renderStatusBar() string {
 			fmt.Sprintf("%d in the bin, %ds to undo", n, int(NextDeleteRemaining().Seconds()))))
 	}
 
-	// Right: the list itself — what is marked, how it is narrowed, where
-	// the cursor is, and the free space Finder keeps in this corner.
-	var right []string
+	right, _ := m.statusRight()
+	leftStr := " " + strings.Join(left, sep)
+	rightStr := strings.Join(right, statusSep) + " "
+
+	// The right side is the stable one; when the window is narrow the
+	// message on the left gives way.
+	if room := m.width - lipgloss.Width(rightStr) - 2; lipgloss.Width(leftStr) > room {
+		leftStr = lipgloss.NewStyle().MaxWidth(max(room, 0)).Render(leftStr)
+	}
+	gap := max(0, m.width-lipgloss.Width(leftStr)-lipgloss.Width(rightStr))
+	// In a window too narrow even for the right side alone, cut rather
+	// than wrap: a wrapped row pushes the whole frame down by one.
+	return clip(leftStr+strings.Repeat(" ", gap)+rightStr, m.width)
+}
+
+// statusSep separates the pieces of the status bar.
+var statusSep = theme.BreadcrumbSep.Render("  ·  ")
+
+// statusRight lists the right half of the status bar: what is marked, how
+// the list is narrowed, background tasks, then where the cursor is and the
+// free space Finder keeps in this corner. tasksAt is the index of the
+// background-tasks piece, -1 when there is none.
+func (m Model) statusRight() (right []string, tasksAt int) {
+	tasksAt = -1
 	if n := m.filelist.MarkedCount(); n > 0 {
 		marked := fmt.Sprintf("%d marked", n)
 		if size := m.filelist.MarkedSize(); size > 0 {
@@ -214,6 +235,10 @@ func (m Model) renderStatusBar() string {
 	}
 	if f := m.filelist.Filter(); f != "" && !m.filelist.IsFiltering() {
 		right = append(right, lipgloss.NewStyle().Foreground(theme.AccentBlue).Render("filter: "+f))
+	}
+	if ind := m.tasksIndicator(); ind != "" {
+		tasksAt = len(right)
+		right = append(right, ind)
 	}
 	if m.filelist.ShowHidden() {
 		right = append(right, theme.StatusInfo.Render("hidden shown"))
@@ -227,23 +252,21 @@ func (m Model) renderStatusBar() string {
 	if m.diskFreeOK {
 		right = append(right, theme.StatusInfo.Render(filesystem.FormatSize(m.diskFree)+" free"))
 	}
-	// Background tasks take the far corner, where an IDE puts them.
-	if ind := m.tasksIndicator(); ind != "" {
-		right = append(right, ind)
-	}
+	return right, tasksAt
+}
 
-	leftStr := " " + strings.Join(left, sep)
-	rightStr := strings.Join(right, sep) + " "
-
-	// The right side is the stable one; when the window is narrow the
-	// message on the left gives way.
-	if room := m.width - lipgloss.Width(rightStr) - 2; lipgloss.Width(leftStr) > room {
-		leftStr = lipgloss.NewStyle().MaxWidth(max(room, 0)).Render(leftStr)
+// tasksIndicatorSpan is the column range [x0, x1) the background-tasks
+// piece occupies in the status bar; ok is false when it is not shown.
+func (m Model) tasksIndicatorSpan() (x0, x1 int, ok bool) {
+	right, at := m.statusRight()
+	if at < 0 {
+		return 0, 0, false
 	}
-	gap := max(0, m.width-lipgloss.Width(leftStr)-lipgloss.Width(rightStr))
-	// In a window too narrow even for the right side alone, cut rather
-	// than wrap: a wrapped row pushes the whole frame down by one.
-	return clip(leftStr+strings.Repeat(" ", gap)+rightStr, m.width)
+	start := m.width - lipgloss.Width(strings.Join(right, statusSep)+" ")
+	if at > 0 {
+		start += lipgloss.Width(strings.Join(right[:at], statusSep) + statusSep)
+	}
+	return start, start + lipgloss.Width(right[at]), true
 }
 
 // clip cuts a rendered line down to w cells.

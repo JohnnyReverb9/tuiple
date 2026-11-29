@@ -9,6 +9,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/JohnnyReverb9/tuiple/components/filelist"
 	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/tasks"
 )
@@ -111,5 +114,36 @@ func TestGitStatusRefreshesInTheBackground(t *testing.T) {
 	}
 	if m.gitInFlight || m.gitWanted {
 		t.Fatal("refresh left pending")
+	}
+}
+
+// The tasks piece sits just left of "hidden shown", and a click on it
+// opens the panel.
+func TestTasksIndicatorPlacementAndClick(t *testing.T) {
+	m := newTestModel(t, project(t))
+	var c tea.Cmd
+	m.filelist, c = m.filelist.Update(filelist.SetShowHiddenMsg{Show: true})
+	m = settle(t, m, c)
+	m.tasks.Apply(tasks.StartedMsg{Task: tasks.Task{ID: 1, Title: "Push main", State: tasks.Running, Progress: -1}})
+
+	bar := m.renderStatusBar()
+	plain := ansi.Strip(bar)
+	push, hidden := strings.Index(plain, "Push main"), strings.Index(plain, "hidden shown")
+	if push < 0 || hidden < 0 || push > hidden {
+		t.Fatalf("status bar = %q", plain)
+	}
+
+	x0, x1, ok := m.tasksIndicatorSpan()
+	if !ok || x1 <= x0 {
+		t.Fatal("no span")
+	}
+	// The span lines up with where the text is drawn.
+	if got := strings.TrimSpace(string([]rune(plain)[x0:x1])); !strings.Contains(got, "Push main") {
+		t.Fatalf("span covers %q", got)
+	}
+	next, cmd := m.Update(tea.MouseMsg{X: (x0 + x1) / 2, Y: m.height - 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	m = settle(t, next.(Model), cmd)
+	if !m.tasksPanel.IsActive() {
+		t.Fatal("click did not open the panel")
 	}
 }

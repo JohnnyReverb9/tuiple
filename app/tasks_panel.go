@@ -122,13 +122,13 @@ type tasksPanel struct {
 	height int
 }
 
-func (p *tasksPanel) Start()                { p.active, p.cursor = true, 0 }
-func (p *tasksPanel) Stop()                 { p.active = false }
-func (p tasksPanel) IsActive() bool         { return p.active }
-func (p *tasksPanel) SetSize(w, h int)      { p.width, p.height = w, h }
-func (p tasksPanel) listRows() int          { return max(3, p.height/3) }
-func (p tasksPanel) innerWidth() int        { return max(40, p.width-2) }
-func (p *tasksPanel) clamp(total int)       { p.cursor = min(max(p.cursor, 0), max(0, total-1)) }
+func (p *tasksPanel) Start()           { p.active, p.cursor = true, 0 }
+func (p *tasksPanel) Stop()            { p.active = false }
+func (p tasksPanel) IsActive() bool    { return p.active }
+func (p *tasksPanel) SetSize(w, h int) { p.width, p.height = w, h }
+func (p tasksPanel) listRows() int     { return max(3, p.height/3) }
+func (p tasksPanel) innerWidth() int   { return max(40, p.width-2) }
+func (p *tasksPanel) clamp(total int)  { p.cursor = min(max(p.cursor, 0), max(0, total-1)) }
 func (p tasksPanel) selected(all []tasks.Task) (tasks.Task, bool) {
 	if p.cursor < 0 || p.cursor >= len(all) {
 		return tasks.Task{}, false

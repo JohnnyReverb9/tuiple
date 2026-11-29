@@ -49,10 +49,21 @@ func TestSettingsMouse(t *testing.T) {
 	if after := p.rows()[idx].value(config.Get()); after == before {
 		t.Fatalf("value did not change: %s", after)
 	}
-	// A click on the label only selects.
+	// A checkbox flips on a click on its label too…
 	before = p.rows()[idx].value(config.Get())
 	click(5, 4+idx)
-	if p.rows()[idx].value(config.Get()) != before {
-		t.Fatal("a click on the label changed the value")
+	if p.rows()[idx].value(config.Get()) == before {
+		t.Fatal("a click on a checkbox label did not flip it")
+	}
+	// …while a choice row only gets selected by a click on its label.
+	for i, r := range p.rows() {
+		if r.kind == settingChoice {
+			before = r.value(config.Get())
+			click(5, 4+i)
+			if p.cursor != i || p.rows()[i].value(config.Get()) != before {
+				t.Fatalf("choice row: cursor %d, value %q → %q", p.cursor, before, p.rows()[i].value(config.Get()))
+			}
+			break
+		}
 	}
 }

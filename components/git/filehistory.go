@@ -89,14 +89,8 @@ func (m FileHistoryPopup) Update(msg tea.Msg) (FileHistoryPopup, tea.Cmd) {
 	if !m.active {
 		return m, nil
 	}
-	// The wheel scrolls like the arrow keys.
 	if mouse, ok := msg.(tea.MouseMsg); ok {
-		switch mouse.Button {
-		case tea.MouseButtonWheelUp:
-			msg = tea.KeyMsg{Type: tea.KeyUp}
-		case tea.MouseButtonWheelDown:
-			msg = tea.KeyMsg{Type: tea.KeyDown}
-		}
+		return m.handleMouse(mouse)
 	}
 	keyMsg, ok := msg.(tea.KeyMsg)
 	if !ok {
@@ -261,4 +255,38 @@ func (m FileHistoryPopup) renderStatus(w int) string {
 		style = lipgloss.NewStyle().Foreground(theme.AccentRed)
 	}
 	return style.Width(w).Render(" " + m.status)
+}
+
+// handleMouse works in box coordinates: the header is row 1, the commit
+// list's own header row 2, its entries from row 3; the diff is to the
+// right of the list. The wheel scrolls what it is over; a click picks a
+// commit.
+func (m FileHistoryPopup) handleMouse(msg tea.MouseMsg) (FileHistoryPopup, tea.Cmd) {
+	w := clamp(m.width-4, 60, 140)
+	h := clamp(m.height-2, 12, m.height)
+	bodyH := h - 4
+	listW := clamp(w*45/100, 30, 70)
+	if listW > w-10 {
+		listW = w - 10
+	}
+	overList := msg.X >= 1 && msg.X <= listW
+	if wheel, dir := isWheel(msg); wheel {
+		if overList {
+			if next := m.cursor + dir; next >= 0 && next < len(m.commits) {
+				m.cursor = next
+				m.refreshDetail()
+			}
+		} else {
+			m.detailOff = clampOffset(m.detailOff+3*dir, len(m.detailLines))
+		}
+		return m, nil
+	}
+	if !overList {
+		return m, nil
+	}
+	if idx, ok := rowAt(msg.Y-2, m.cursor, len(m.commits), max(1, bodyH-1)); ok {
+		m.cursor = idx
+		m.refreshDetail()
+	}
+	return m, nil
 }

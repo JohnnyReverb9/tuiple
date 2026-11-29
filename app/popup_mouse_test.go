@@ -65,3 +65,58 @@ func TestClickInsideGitPanelStages(t *testing.T) {
 		t.Fatal("click outside closed the panel")
 	}
 }
+
+// Clicks reach every window at the place drawn under the pointer, in
+// screen coordinates through the whole app.
+func TestClicksReachEveryWindow(t *testing.T) {
+	m := newTestModel(t, project(t))
+	click := func(boxX, boxY int) {
+		t.Helper()
+		_, x, y, ok := m.topPopup()
+		if !ok {
+			t.Fatal("no window open")
+		}
+		next, cmd := m.Update(tea.MouseMsg{X: x + boxX, Y: m.chromeTop() + y + boxY,
+			Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		m = settle(t, next.(Model), cmd)
+	}
+
+	// Settings: the Files tab, then the first checkbox on it, by its label.
+	m = press(t, m, ",")
+	click(1+len(" Settings")+4+len(" Delete ·")+2, 1)
+	if m.settingsPopup.tab != tabFiles {
+		t.Fatalf("settings tab = %d", m.settingsPopup.tab)
+	}
+	rows := m.settingsPopup.rows()
+	for i, r := range rows {
+		if r.kind == settingToggle {
+			before := r.value(config.Get())
+			click(6, 4+i)
+			if after := m.settingsPopup.rows()[i].value(config.Get()); after == before {
+				t.Fatalf("checkbox %q did not flip (%s)", r.label, after)
+			}
+			break
+		}
+	}
+	m = press(t, m, "esc")
+
+	// History: the "All time" tab.
+	m = press(t, m, "Y")
+	if !m.historyPopup.IsActive() {
+		t.Fatal("history did not open")
+	}
+	click(1+len(" History")+4+len(" Session ")+2, 1)
+	if m.historyPopup.tab != TabAllTime {
+		t.Fatalf("history tab = %d", m.historyPopup.tab)
+	}
+	m = press(t, m, "esc")
+
+	// Help: the Git tab (row 2 of the screen, no box around it).
+	m = press(t, m, "?")
+	next, cmd := m.Update(tea.MouseMsg{X: 1 + len(" Navigate ·") + len(" Files ·") + 2, Y: 2,
+		Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	m = settle(t, next.(Model), cmd)
+	if m.helpTabIdx != 2 {
+		t.Fatalf("help tab = %d", m.helpTabIdx)
+	}
+}

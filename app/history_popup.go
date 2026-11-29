@@ -229,13 +229,14 @@ func (h HistoryPopup) Update(msg tea.Msg) (HistoryPopup, tea.Cmd) {
 	if !h.active {
 		return h, nil
 	}
-	// The wheel scrolls like the arrow keys.
 	if mouse, ok := msg.(tea.MouseMsg); ok {
 		switch mouse.Button {
 		case tea.MouseButtonWheelUp:
-			msg = tea.KeyMsg{Type: tea.KeyUp}
+			msg = tea.KeyMsg{Type: tea.KeyUp} // the wheel scrolls like the arrows
 		case tea.MouseButtonWheelDown:
 			msg = tea.KeyMsg{Type: tea.KeyDown}
+		default:
+			return h.handleClick(mouse)
 		}
 	}
 	keyMsg, ok := msg.(tea.KeyMsg)
@@ -470,29 +471,72 @@ func (h HistoryPopup) renderTitleBar() string {
 		theme.Dim.Render("·") + tab(" All time ", TabAllTime)
 }
 
+// handleClick handles a press in box coordinates: row 1 holds the tabs,
+// the list starts on row 4. A click picks an entry; a click on the picked
+// one opens or closes its file list, as Enter does.
+func (h HistoryPopup) handleClick(msg tea.MouseMsg) (HistoryPopup, tea.Cmd) {
+	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || h.filtering {
+		return h, nil
+	}
+	if msg.Y == 1 {
+		pos := 1 + len(" History") + 4
+		for i, label := range []string{" Session ", " All time "} {
+			if msg.X >= pos && msg.X < pos+len(label) {
+				h.setTab(HistoryTab(i))
+				return h, nil
+			}
+			pos += len(label) + 1
+		}
+		return h, nil
+	}
+	listH := max(1, h.height-2-3-1)
+	_, owner := h.layoutRows(h.width-2, listH)
+	i := msg.Y - 4
+	if i < 0 || i >= len(owner) || owner[i] < 0 {
+		return h, nil
+	}
+	if owner[i] == h.cursor {
+		h.expanded = !h.expanded
+	} else {
+		h.cursor, h.expanded = owner[i], false
+	}
+	return h, nil
+}
+
 func (h HistoryPopup) renderRows(w, maxH int) []string {
-	var lines []string
+	lines, _ := h.layoutRows(w, maxH)
+	return lines
+}
+
+// layoutRows renders the visible rows and, for each line, the index of
+// the row it belongs to (-1 for separator lines) — what a click maps to.
+func (h HistoryPopup) layoutRows(w, maxH int) (lines []string, owner []int) {
+	add := func(row int, ls ...string) {
+		lines = append(lines, ls...)
+		for range ls {
+			owner = append(owner, row)
+		}
+	}
 
 	// First pass: build pretty lines (collapsed or expanded).
 	for i, r := range h.rows {
 		cursor := i == h.cursor
 		switch r.kind {
 		case rowSeparator:
-			lines = append(lines, clampRowWidth("", w, false))
 			sep := theme.Dim.Render(strings.Repeat("-", min(w, 40)) + "  redo stack")
-			lines = append(lines, clampRowWidth(sep, w, false))
+			add(-1, clampRowWidth("", w, false), clampRowWidth(sep, w, false))
 		case rowUndo:
-			lines = append(lines, h.renderEvent(h.undo[r.idx], rowUndo, cursor, w))
+			add(i, h.renderEvent(h.undo[r.idx], rowUndo, cursor, w))
 			if cursor && h.expanded {
-				lines = append(lines, h.renderExpanded(h.undo[r.idx], w)...)
+				add(i, h.renderExpanded(h.undo[r.idx], w)...)
 			}
 		case rowRedo:
-			lines = append(lines, h.renderEvent(h.redo[r.idx], rowRedo, cursor, w))
+			add(i, h.renderEvent(h.redo[r.idx], rowRedo, cursor, w))
 			if cursor && h.expanded {
-				lines = append(lines, h.renderExpanded(h.redo[r.idx], w)...)
+				add(i, h.renderExpanded(h.redo[r.idx], w)...)
 			}
 		case rowAudit:
-			lines = append(lines, h.renderAudit(h.audit[r.idx], cursor, w))
+			add(i, h.renderAudit(h.audit[r.idx], cursor, w))
 			if cursor && h.expanded {
 				// Build a synthetic event so renderExpanded can re-use
 				// the same per-item formatting it does in session view.
@@ -501,7 +545,7 @@ func (h HistoryPopup) renderRows(w, maxH int) []string {
 					Items: h.audit[r.idx].Items,
 					When:  h.audit[r.idx].When,
 				}
-				lines = append(lines, h.renderExpanded(ev, w)...)
+				add(i, h.renderExpanded(ev, w)...)
 			}
 		}
 	}
@@ -522,9 +566,9 @@ func (h HistoryPopup) renderRows(w, maxH int) []string {
 				start = 0
 			}
 		}
-		lines = lines[start:end]
+		lines, owner = lines[start:end], owner[start:end]
 	}
-	return lines
+	return lines, owner
 }
 
 func (h HistoryPopup) renderEvent(ev HistoryEvent, kind histRowKind, cursor bool, w int) string {
