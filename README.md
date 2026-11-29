@@ -35,7 +35,8 @@ shortcut: `t` opens one, `w` closes it, `{` and `}` step between them, a digit
 jumps straight to that tab. Each tab keeps its own directory, cursor, marks,
 sort order and history; `[` and `]` go back and forward through that history
 the way a browser does. Set `files.start_dir` to `last` and the tabs you had
-open come back the next time you start.
+open come back the next time you start, each as you left it: the cursor on the
+same file, the same sort, hidden files and folders opened in place.
 
 `Ctrl+P` opens the command palette — every action, with the key it is bound
 to, narrowed as you type — so nothing has to be remembered before it can be
@@ -278,7 +279,7 @@ The file list
 
 | | Values | |
 | --- | --- | --- |
-| `files.start_dir` | `home` `cwd` `last` | Where `tuiple` opens when you give it no path; `last` restores the tabs you had open |
+| `files.start_dir` | `home` `cwd` `last` | Where `tuiple` opens when you give it no path; `last` restores the tabs you had open, each on the file, sort and open folders you left it with |
 | `files.show_hidden` | `true` `false` | Dotfiles visible on start (`.` still toggles per session) |
 | `files.sort` | `name` `size` `date` `type` | Starting sort order |
 | `files.reverse_sort` | `true` `false` | Flip it — Z to A, smallest first, oldest first |

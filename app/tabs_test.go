@@ -301,10 +301,11 @@ func TestSessionRoundTrip(t *testing.T) {
 	m = press(t, m, "{") // sub in front
 
 	m.saveSession()
-	dirs, active, ok := LoadSession()
+	views, active, ok := LoadSession()
 	if !ok {
 		t.Fatal("nothing to restore after saving")
 	}
+	dirs := viewPaths(views)
 	want := []string{root, filepath.Join(root, "sub"), filepath.Join(root, "other")}
 	if !equal(dirs, want) || active != 1 {
 		t.Fatalf("restored %v active %d, want %v active 1", dirs, active, want)
@@ -317,14 +318,74 @@ func TestSessionRoundTrip(t *testing.T) {
 	}
 	m.tabs[0] = filelist.New(filepath.Join(root, "gone"))
 	m.saveSession()
-	dirs, active, ok = LoadSession()
+	views, active, ok = LoadSession()
+	dirs = viewPaths(views)
 	if !ok || !equal(dirs, want[1:]) || active != 0 {
 		t.Errorf("restored %v active %d (ok=%v), want %v active 0", dirs, active, ok, want[1:])
 	}
 
-	restored := NewWithTabs(dirs, active)
+	restored := NewWithSession(views, active)
 	if len(restored.tabs) != 2 || restored.currentPath != want[1] {
 		t.Errorf("rebuilt %d tabs at %q, want 2 at %q", len(restored.tabs), restored.currentPath, want[1])
+	}
+}
+
+func viewPaths(views []filelist.ViewState) []string {
+	out := make([]string, len(views))
+	for i, v := range views {
+		out[i] = v.Path
+	}
+	return out
+}
+
+// Each tab comes back as it was left: the file under the cursor, the
+// sort and its direction, hidden files, folders open in the tree.
+func TestSessionRestoresEachTabsView(t *testing.T) {
+	root := project(t)
+	os.WriteFile(filepath.Join(root, ".hidden"), []byte("h"), 0o644)
+	m := newTestModel(t, root)
+	next, cmd := m.openTab(filepath.Join(root, "sub"), "")
+	m = settle(t, next, cmd)
+	m = press(t, m, "{") // back to the first tab
+
+	// First tab: hidden files on, sorted by name Z→A, cursor on beta.txt,
+	// folder "sub" open in place.
+	var c tea.Cmd
+	m.filelist, c = m.filelist.Update(filelist.SetShowHiddenMsg{Show: true})
+	m = settle(t, m, c)
+	m.filelist, c = m.filelist.Update(m.filelist.NextSort(filesystem.SortByName)) // flips to Z→A
+	m = settle(t, m, c)
+	m.filelist = m.filelist.SelectByName("sub")
+	m = press(t, m, ">") // open "sub" in place
+	m.filelist = m.filelist.SelectByName("beta.txt")
+	before := m.filelist.ViewState()
+	if !before.ShowHidden || !before.Reverse || len(before.Expanded) != 1 {
+		t.Fatalf("setup did not take: %+v", before)
+	}
+
+	m.saveSession()
+	views, active, ok := LoadSession()
+	if !ok || active != 0 || len(views) != 2 {
+		t.Fatalf("LoadSession = %d views, active %d, ok %v", len(views), active, ok)
+	}
+	restored := NewWithSession(views, active)
+	next2, _ := restored.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	restored = next2.(Model)
+
+	after := restored.filelist.ViewState()
+	if after.Selected != before.Selected || after.Sort != before.Sort || after.Reverse != before.Reverse ||
+		after.ShowHidden != before.ShowHidden || !equal(after.Expanded, before.Expanded) {
+		t.Fatalf("restored %+v, want %+v", after, before)
+	}
+	if e := restored.filelist.SelectedEntry(); e == nil || e.Name != "beta.txt" {
+		t.Fatalf("cursor on %+v", e)
+	}
+
+	// An older session file (directories only) still restores.
+	os.WriteFile(sessionPath(), []byte(`{"tabs": ["`+root+`"], "active": 0}`), 0o644)
+	views, _, ok = LoadSession()
+	if !ok || len(views) != 1 || views[0].Path != root {
+		t.Fatalf("old format = %+v, %v", views, ok)
 	}
 }
 
@@ -581,7 +642,8 @@ func TestOneOffRunLeavesTheSessionAlone(t *testing.T) {
 	oneOff := New(filepath.Join(root, "other")).WithoutSession()
 	oneOff.saveSession()
 
-	dirs, _, ok := LoadSession()
+	views, _, ok := LoadSession()
+	dirs := viewPaths(views)
 	if want := []string{root, filepath.Join(root, "sub")}; !ok || !equal(dirs, want) {
 		t.Errorf("session is now %v (ok=%v), want it still %v", dirs, ok, want)
 	}

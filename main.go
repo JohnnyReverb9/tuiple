@@ -60,8 +60,8 @@ func main() {
 	if !opts.explicitDir && config.Get().Files.StartDir == config.StartWithLast {
 		// Nothing saved yet, or none of it still exists: fall through to
 		// the single tab built above.
-		if dirs, active, ok := app.LoadSession(); ok {
-			model = app.NewWithTabs(dirs, active)
+		if views, active, ok := app.LoadSession(); ok {
+			model = app.NewWithSession(views, active)
 		}
 	}
 	if opts.explicitDir {

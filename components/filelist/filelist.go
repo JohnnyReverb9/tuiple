@@ -366,7 +366,12 @@ func (m Model) SelectedEntries() []filesystem.FileEntry {
 
 // ── Size / focus setters ───────────────────────────────────────────────
 
-func (m *Model) SetSize(w, h int)  { m.width = w; m.height = h }
+// SetSize also brings the cursor into view: a list built before the
+// window had a size (a restored tab) may have it below the fold.
+func (m *Model) SetSize(w, h int) {
+	m.width, m.height = w, h
+	m.fixScroll()
+}
 func (m *Model) SetFocused(f bool) { m.focused = f }
 
 // ── Navigation ─────────────────────────────────────────────────────────

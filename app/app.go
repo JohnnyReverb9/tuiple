@@ -242,6 +242,9 @@ type Model struct {
 	// sessionDirty is set when the open tabs changed and cleared when
 	// they have been written to disk.
 	sessionDirty bool
+	// sessionSaved is the session as last written, so the once-a-second
+	// save can skip the disk when nothing changed.
+	sessionSaved string
 	// sessionOff is set for a run started on an explicit path. Such a
 	// run is a one-off look at one directory; letting it overwrite the
 	// saved session would throw away the tabs of the real one.
@@ -258,13 +261,28 @@ func New(startDir string) Model {
 }
 
 // NewWithTabs creates the application model with one tab per directory
-// and the given one in front — how a saved session comes back.
+// and the given one in front.
 func NewWithTabs(dirs []string, active int) Model {
-	if len(dirs) == 0 {
-		dirs = []string{filesystem.HomeDir()}
+	views := make([]filelist.ViewState, len(dirs))
+	for i, d := range dirs {
+		views[i] = filelist.DefaultViewState(d)
 	}
-	if active < 0 || active >= len(dirs) {
+	return NewWithSession(views, active)
+}
+
+// NewWithSession creates the application model with one tab per saved
+// view — directory, selected file, sort, hidden files, open folders —
+// and the given one in front: how a saved session comes back.
+func NewWithSession(views []filelist.ViewState, active int) Model {
+	if len(views) == 0 {
+		views = []filelist.ViewState{filelist.DefaultViewState(filesystem.HomeDir())}
+	}
+	if active < 0 || active >= len(views) {
 		active = 0
+	}
+	dirs := make([]string, len(views))
+	for i, v := range views {
+		dirs[i] = v.Path
 	}
 
 	ti := textinput.New()
@@ -274,9 +292,9 @@ func NewWithTabs(dirs []string, active int) Model {
 	ti.PlaceholderStyle = theme.Dim
 	ti.TextStyle = theme.Normal
 
-	tabs := make([]filelist.Model, len(dirs))
-	for i, dir := range dirs {
-		tabs[i] = filelist.New(dir)
+	tabs := make([]filelist.Model, len(views))
+	for i, v := range views {
+		tabs[i] = filelist.NewFromState(v)
 	}
 	startDir := dirs[active]
 
@@ -430,9 +448,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.statusMsg != "" && !m.awaitingSort && time.Since(m.statusAt) > statusLifetime {
 			m.statusMsg = ""
 		}
-		if m.sessionDirty {
-			m.saveSession()
-		}
+		// The cursor and the sort change without telling anyone, so the
+		// session is compared rather than flagged; writing only happens
+		// when it differs from what is on disk.
+		m.saveSession()
 		m.refreshDisk()
 		if info, err := os.Stat(m.currentPath); err == nil {
 			if info.ModTime().After(m.lastDirMod) {
