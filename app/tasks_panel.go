@@ -252,7 +252,7 @@ func (p tasksPanel) renderRow(t tasks.Task, cursor bool, w int) string {
 	when := theme.Dim.Render(formatElapsed(t.Elapsed()))
 	line := fmt.Sprintf(" %s %-28s %6s  %s", icon, truncateName(t.Title, 28), when, state)
 	if cursor {
-		return lipgloss.NewStyle().Background(theme.BgSelected).Width(w).MaxWidth(w).Render(line)
+		return theme.SelectedRow(line, w)
 	}
 	return padLine(line, w)
 }

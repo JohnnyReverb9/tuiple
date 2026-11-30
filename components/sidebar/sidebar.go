@@ -345,6 +345,7 @@ func (m Model) View() string {
 			}
 			if flatIdx == m.cursor && m.focused {
 				style = style.Background(theme.BgSelected).Bold(true)
+				padded = theme.KeepBackground(padded, theme.BgSelected)
 			}
 
 			lines = append(lines, " "+style.Render(padded))

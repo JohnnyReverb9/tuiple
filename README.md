@@ -216,7 +216,7 @@ Search, view, system
 | `f` / `F` | Search by name / in contents |
 | `/` | Filter the current list |
 | `'` | Bookmark this directory |
-| `.` | Show hidden files |
+| `.` | Show hidden files (an eye in the status bar while they are shown) |
 | `o n` `o s` `o d` | Sort by name / size / date; the same key again reverses it |
 | `l` `-` `=` `_` `+` | Audio: play-pause, seek ±5s, seek ±30s |
 | `B` / `V` | Show or hide the sidebar / the preview |

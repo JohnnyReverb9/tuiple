@@ -158,7 +158,7 @@ func (p tagsPopup) View() string {
 		}
 		line := fmt.Sprintf(" %s %s %s %s", theme.Dim.Render(num), box, dot, t.Name)
 		if i == p.cursor {
-			lines = append(lines, lipgloss.NewStyle().Background(theme.BgSelected).Width(w).Render(line))
+			lines = append(lines, theme.SelectedRow(line, w))
 		} else {
 			lines = append(lines, padLine(line, w))
 		}

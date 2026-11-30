@@ -2,7 +2,11 @@
 // and Lip Gloss styles for tuiple TUI file manager.
 package theme
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+)
 
 // ── Color Palette (Tokyo Night) ────────────────────────────────────────
 
@@ -228,4 +232,25 @@ func TagDots[C ~int](colors []C) func(bg func(lipgloss.Style) lipgloss.Style) st
 		}
 		return out
 	}
+}
+
+// KeepBackground makes a background survive the styled pieces inside
+// text: each piece ends with a full reset, which would otherwise clear
+// the row's background from there to the end — the cursor bar broken
+// after the first coloured word. The background is re-applied after
+// every reset.
+func KeepBackground(text string, bg lipgloss.TerminalColor) string {
+	seq := lipgloss.NewStyle().Background(bg).Render("\x00")
+	i := strings.IndexByte(seq, 0)
+	if i <= 0 {
+		return text // no colour output (tests, NO_COLOR)
+	}
+	return strings.ReplaceAll(text, "\x1b[0m", "\x1b[0m"+seq[:i])
+}
+
+// SelectedRow draws text as the cursor row, w cells wide, with the
+// background unbroken under its styled pieces.
+func SelectedRow(text string, w int) string {
+	return lipgloss.NewStyle().Background(BgSelected).Bold(true).Width(w).MaxWidth(w).
+		Render(KeepBackground(text, BgSelected))
 }

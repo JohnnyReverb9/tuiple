@@ -370,11 +370,7 @@ func cut(s string, w int) string { return display.Line(s, w) }
 func row(selected bool, text string, w int) string {
 	style := lipgloss.NewStyle().Width(w).MaxWidth(w)
 	if selected {
-		bg := lipgloss.NewStyle().Background(theme.BgSelected).Render("\x00")
-		if i := strings.IndexByte(bg, 0); i > 0 {
-			text = strings.ReplaceAll(text, "\x1b[0m", "\x1b[0m"+bg[:i])
-		}
-		style = style.Background(theme.BgSelected).Bold(true)
+		return theme.SelectedRow(text, w)
 	}
 	return style.Render(text)
 }

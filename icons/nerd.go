@@ -156,6 +156,7 @@ const (
 	Action
 	Free
 	Tasks
+	Hidden
 )
 
 var nerdUI = map[UI]string{
@@ -165,7 +166,16 @@ var nerdUI = map[UI]string{
 	History: "", Stash: "", Settings: "", Files: "",
 	Preview: "", Layout: "", Open: "", Delete: "",
 	System: "", Vim: "", CPU: "", Services: "",
-	App: "", Action: "", Free: "", Tasks: "",
+	App: "", Action: "", Hidden: "", Free: "", Tasks: "",
+}
+
+// Badge returns the icon for u on its own, for a status-bar flag, or
+// plain when the simple icon set is in use.
+func Badge(u UI, plain string) string {
+	if style != Nerd {
+		return plain
+	}
+	return nerdUI[u]
 }
 
 // Sym returns the icon for u followed by a space, ready to prefix a

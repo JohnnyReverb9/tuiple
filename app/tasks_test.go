@@ -16,6 +16,7 @@ import (
 	"github.com/JohnnyReverb9/tuiple/components/filelist"
 	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/watch"
 )
@@ -121,7 +122,7 @@ func TestGitStatusRefreshesInTheBackground(t *testing.T) {
 	}
 }
 
-// The tasks piece sits just left of "hidden shown", and a click on it
+// The tasks piece sits just left of the hidden-files flag, and a click on it
 // opens the panel.
 func TestTasksIndicatorPlacementAndClick(t *testing.T) {
 	m := newTestModel(t, project(t))
@@ -132,7 +133,7 @@ func TestTasksIndicatorPlacementAndClick(t *testing.T) {
 
 	bar := m.renderStatusBar()
 	plain := ansi.Strip(bar)
-	push, hidden := strings.Index(plain, "Push main"), strings.Index(plain, "hidden shown")
+	push, hidden := strings.Index(plain, "Push main"), strings.Index(plain, icons.Badge(icons.Hidden, ".*"))
 	if push < 0 || hidden < 0 || push > hidden {
 		t.Fatalf("status bar = %q", plain)
 	}

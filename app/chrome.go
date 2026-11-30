@@ -242,7 +242,7 @@ func (m Model) statusRight() (right []string, tasksAt int) {
 		right = append(right, ind)
 	}
 	if m.filelist.ShowHidden() {
-		right = append(right, theme.StatusInfo.Render("hidden shown"))
+		right = append(right, theme.StatusInfo.Render(icons.Badge(icons.Hidden, ".*")))
 	}
 	if total := len(m.filelist.Entries()); total > 0 {
 		right = append(right, theme.StatusInfo.Render(
