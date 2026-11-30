@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnnyReverb9/tuiple/display"
 	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
@@ -210,7 +211,7 @@ func (p tasksPanel) View(board tasks.Board) string {
 			out = out[len(out)-logH:]
 		}
 		for _, l := range out {
-			lines = append(lines, padLine(theme.PreviewContent.Render(" "+truncateName(l, w-2)), w))
+			lines = append(lines, padLine(theme.PreviewContent.Render(" "+display.Line(l, w-2)), w))
 		}
 	}
 	for len(lines) < p.height-3 {

@@ -2,6 +2,7 @@
 package filesystem
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -138,6 +139,9 @@ func SortEntriesDir(entries []FileEntry, mode SortMode, reverse bool) {
 func ReadDir(path string, showHidden bool) ([]FileEntry, error) {
 	dirEntries, err := os.ReadDir(path)
 	if err != nil {
+		if errors.Is(err, os.ErrPermission) && (IsTrashDir(path) || inTrashDir(path)) {
+			return readTrashViaFinder(path, showHidden)
+		}
 		return nil, fmt.Errorf("cannot read directory: %w", err)
 	}
 

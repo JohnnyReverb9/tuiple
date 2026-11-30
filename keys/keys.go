@@ -47,6 +47,8 @@ const (
 	System        Action = "system-monitor"
 	Tags          Action = "finder-tags"
 	Spotlight     Action = "spotlight"
+	PutBack       Action = "put-back"
+	EmptyTrash    Action = "empty-trash"
 	Branches      Action = "branches"
 	Bookmark      Action = "bookmark"
 	SortMenu      Action = "sort-menu"
@@ -213,6 +215,8 @@ var Defaults = []Binding{
 	{Tasks, ScopeGlobal, []string{"&"}, "Background tasks (copies, pushes…)", "System & Options", ""},
 	{System, ScopeGlobal, []string{"M"}, "System: processes, disk usage, services", "System & Options", ""},
 	{Tags, ScopeGlobal, []string{"#"}, "Finder tags of the marked files", "File Operations", ""},
+	{PutBack, ScopeGlobal, []string{"P"}, "Put back from the Trash", "File Operations", ""},
+	{EmptyTrash, ScopeGlobal, []string{"X"}, "Empty the Trash", "File Operations", ""},
 	{Spotlight, ScopeGlobal, []string{"ctrl+k"}, "Spotlight: apps, files anywhere, actions, sums", "Search & Bookmarks", "Ctrl+K"},
 	{Run, ScopeGlobal, []string{"ctrl+r"}, "Run a project command (make, npm, go…)", "System & Options", "Ctrl+R"},
 	{Shell, ScopeGlobal, []string{"S"}, "Open a shell here", "System & Options", ""},

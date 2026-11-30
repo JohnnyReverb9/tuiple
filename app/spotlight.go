@@ -38,7 +38,7 @@ func (m *Model) openSpotlight() tea.Cmd {
 			ID:     "app:" + app,
 			Title:  strings.TrimSuffix(filepath.Base(app), ".app"),
 			Detail: "application",
-			Icon:   "◆", IconColor: theme.AccentMagenta,
+			Icon:   symOr(icons.App, "◆"), IconColor: theme.AccentMagenta,
 		})
 	}
 	for _, b := range keys.All() {
@@ -50,7 +50,7 @@ func (m *Model) openSpotlight() tea.Cmd {
 			Title:  b.Desc,
 			Detail: "tuiple · " + b.Category,
 			Hint:   b.Short(),
-			Icon:   "›", IconColor: theme.AccentBlue,
+			Icon:   symOr(icons.Action, "›"), IconColor: theme.AccentBlue,
 		})
 	}
 	return m.picker.Open(picker.Options{
@@ -287,4 +287,12 @@ func (c *calc) unary() (float64, bool) {
 	}
 	v, err := strconv.ParseFloat(c.s[start:c.i], 64)
 	return v, err == nil
+}
+
+// symOr is the Nerd Font icon u, or fallback with the simple icon set.
+func symOr(u icons.UI, fallback string) string {
+	if s := strings.TrimSpace(icons.Sym(u)); s != "" {
+		return s
+	}
+	return fallback
 }

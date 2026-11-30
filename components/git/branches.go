@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
@@ -29,6 +30,13 @@ const (
 )
 
 var branchesViewTitles = []string{"Branches", "Remotes", "Tags"}
+
+// branchesTabIcons give each view's tab its icon ("" with simple icons).
+var branchesTabIcons = []func() string{
+	func() string { return icons.Sym(icons.Branch) },
+	func() string { return icons.Sym(icons.Remote) },
+	func() string { return icons.Sym(icons.Tag) },
+}
 
 type branchesInputMode int
 
@@ -1539,7 +1547,7 @@ func (m BranchesPopup) renderTabs(w int) string {
 
 	var parts []string
 	for i, t := range branchesViewTitles {
-		label := fmt.Sprintf(" %s %d ", t, counts[i])
+		label := fmt.Sprintf(" %s%s %d ", branchesTabIcons[i](), t, counts[i])
 		if branchesView(i) == m.view {
 			parts = append(parts, active.Render(label))
 		} else {

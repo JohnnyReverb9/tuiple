@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/JohnnyReverb9/tuiple/config"
 )
@@ -118,5 +120,32 @@ func TestClicksReachEveryWindow(t *testing.T) {
 	m = settle(t, next.(Model), cmd)
 	if m.helpTabIdx != 2 {
 		t.Fatalf("help tab = %d", m.helpTabIdx)
+	}
+}
+
+// Popups lay out rows by their own size, so the models the clicks reach
+// must have it — not only the copies made for drawing. A click far down a
+// long list in a big window lands on the row drawn there.
+func TestClicksFarDownALongPopupList(t *testing.T) {
+	root := project(t)
+	for i := 0; i < 40; i++ {
+		os.WriteFile(filepath.Join(root, fmt.Sprintf("f%02d.bin", i)), make([]byte, (i+1)*100), 0o644)
+	}
+	m := New(root)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 190, Height: 52})
+	m = next.(Model)
+	m = press(t, m, "M")
+	m = press(t, m, "2") // Disk: biggest first, f39.bin on top
+	_, bx, by, _ := m.topPopup()
+
+	// The 25th row of the list is far below the first 7.
+	y := m.chromeTop() + by + 4 + 25
+	next, cmd := m.Update(tea.MouseMsg{X: bx + 100, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	m = settle(t, next.(Model), cmd)
+	if got := m.systemPanel.Cursor(); got != 25 {
+		t.Fatalf("cursor = %d, want 25", got)
+	}
+	if want := m.systemPanel.Labels()[25]; !strings.Contains(ansi.Strip(strings.Split(m.View(), "\n")[y]), want) {
+		t.Fatalf("row %d does not show %s", y, want)
 	}
 }

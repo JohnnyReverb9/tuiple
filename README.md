@@ -105,16 +105,31 @@ folder you look at (or one opened in place) shows up the moment it happens,
 through kqueue on macOS and inotify on Linux, with a once-a-second check
 where neither exists.
 
+Icons come from a Nerd Font — a file-type icon per language and format, folder,
+disk and Trash icons in the sidebar, icons in the tabs of every window. Set
+`files.icon_style` to `simple` for plain symbols if your terminal font has no
+Nerd Font glyphs.
+
 Finder tags show as coloured dots after a name and in the preview; `#` sets
 them on the marked files (a digit or a click toggles one), written straight
 into the file so Finder and Spotlight see them. A disk plugged in appears in
 the sidebar on its own, and the `⏏` beside it (or `e` on it) ejects it.
 
-`M` opens the System window: processes sorted by CPU or memory (terminate or
-force-kill one), a disk-usage view of the current folder that measures its
-subfolders in the background and lists the biggest first (open, go up, send to
-the Trash, or jump to it in the list), and Docker containers and Homebrew
-services, which start, stop, restart and show logs from there.
+`M` opens the System window: CPU and memory charts over the last minutes above
+the processes, sorted by CPU or memory (terminate or force-kill one); a
+disk-usage view of the current folder that lists the biggest first, measures
+subfolders in the background and remembers their sizes, so a second look is
+instant (open, go up, send to the Trash, or jump to it in the list); and
+Docker containers, Homebrew services and launchd agents, which start, stop,
+restart and show logs from there.
+
+With deletion set to use the Trash, the sidebar lists it with its item count.
+Inside, `P` puts the marked items back where they were trashed from (read from
+Finder's own record, so it works for anything Finder trashed) and `X` empties
+it. The list shows the whole Trash as Finder does — iCloud Drive's included.
+Without Full Disk Access for the terminal, macOS keeps the Trash closed to it;
+Tuiple then lists it (and the folders in it) through Finder, and `P` selects
+the item in Finder, where ⌘⌫ puts it back.
 
 Shortcuts keep working on a Cyrillic keyboard layout — `ф` acts as `a`, `Ж` as
 `:` — while typing (rename, search, commit messages) is never translated. Every
@@ -211,6 +226,7 @@ Search, view, system
 | `&` | Background tasks (copies, archives, pushes…) |
 | `M` | System: processes, disk usage, services |
 | `#` | Finder tags of the marked files |
+| `P` / `X` | In the Trash: put back / empty it |
 | `Ctrl+K` | Spotlight: apps, files anywhere, actions, sums |
 | `?` | Help |
 | `q` | Quit |
@@ -314,6 +330,7 @@ The file list
 
 | | Values | |
 | --- | --- | --- |
+| `files.icon_style` | `nerd` `simple` | Nerd Font glyphs, or plain symbols for a font without them |
 | `files.start_dir` | `home` `cwd` `last` | Where `tuiple` opens when you give it no path; `last` restores the tabs you had open, each on the file, sort and open folders you left it with |
 | `files.show_hidden` | `true` `false` | Dotfiles visible on start (`.` still toggles per session) |
 | `files.sort` | `name` `size` `date` `type` | Starting sort order |

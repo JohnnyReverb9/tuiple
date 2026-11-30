@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/JohnnyReverb9/tuiple/filesystem"
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
@@ -177,7 +178,7 @@ func (m Model) renderStatusBar() string {
 	// Left: the repository, then whatever just happened.
 	var left []string
 	if m.gitBranch != "" {
-		branch := lipgloss.NewStyle().Foreground(theme.AccentGreen).Bold(true).Render("[" + m.gitBranch + "]")
+		branch := lipgloss.NewStyle().Foreground(theme.AccentGreen).Bold(true).Render(icons.Sym(icons.Branch) + "[" + m.gitBranch + "]")
 		if m.gitAhead > 0 {
 			branch += theme.Dim.Render(fmt.Sprintf(" ↑%d", m.gitAhead))
 		}
@@ -250,7 +251,7 @@ func (m Model) statusRight() (right []string, tasksAt int) {
 		right = append(right, theme.StatusInfo.Render("empty"))
 	}
 	if m.diskFreeOK {
-		right = append(right, theme.StatusInfo.Render(filesystem.FormatSize(m.diskFree)+" free"))
+		right = append(right, theme.StatusInfo.Render(icons.Sym(icons.Free)+filesystem.FormatSize(m.diskFree)+" free"))
 	}
 	return right, tasksAt
 }
@@ -298,6 +299,9 @@ func (m Model) renderPrompt() string {
 	case DialogGitDiscard:
 		return finish(label("Discard changes", theme.AccentRed),
 			bar.Render(filepath.Base(m.gitDiscardPath)+"?"), yesNo)
+	case DialogEmptyTrash:
+		return finish(label("Empty the Trash", theme.AccentRed),
+			bar.Render("everything in it is erased for good?"), yesNo)
 	case DialogDelete:
 		what := m.opEntries[0].Name
 		if len(m.opEntries) > 1 {

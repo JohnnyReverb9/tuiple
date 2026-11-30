@@ -14,6 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
@@ -27,6 +28,11 @@ const (
 )
 
 var tabTitles = []string{"Commit", "Log", "Stashes"}
+
+// tabLabels are the tab titles with their icons, as drawn.
+func tabLabels() []string {
+	return []string{icons.Sym(icons.Commit) + "Commit", icons.Sym(icons.History) + "Log", icons.Sym(icons.Stash) + "Stashes"}
+}
 
 // Model is the Git overlay model.
 type Model struct {
@@ -256,7 +262,7 @@ func (m Model) renderTabs(w int) string {
 		Foreground(theme.FgDimColor)
 
 	var parts []string
-	for i, t := range tabTitles {
+	for i, t := range tabLabels() {
 		label := " " + t + " "
 		if Tab(i) == m.tab {
 			parts = append(parts, activeStyle.Render(label))

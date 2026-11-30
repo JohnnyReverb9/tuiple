@@ -267,3 +267,37 @@ func TestWatcherRefreshesTheList(t *testing.T) {
 		t.Fatal("refresh closed the popup")
 	}
 }
+
+// P inside the Trash puts an item back where Finder recorded it came from.
+func TestPutBackFromTrash(t *testing.T) {
+	home := t.TempDir()
+	trash := filepath.Join(home, ".Trash")
+	docs := filepath.Join(home, "Documents")
+	os.MkdirAll(trash, 0o755)
+	os.WriteFile(filepath.Join(trash, "note.txt"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(trash, "stray.txt"), []byte("x"), 0o644)
+	rel := strings.TrimPrefix(docs, "/") + "/"
+	os.WriteFile(filepath.Join(trash, ".DS_Store"), filesystem.BuildDSStoreForTest([][3]string{
+		{"note.txt", "ptbL", rel}, {"note.txt", "ptbN", "note.txt"},
+	}), 0o644)
+
+	m := newTestModel(t, trash)
+	m.filelist = m.filelist.SelectByName("note.txt")
+	m = press(t, m, "P")
+	if _, err := os.Stat(filepath.Join(docs, "note.txt")); err != nil {
+		t.Fatalf("not put back (status %q)", m.statusMsg)
+	}
+	m.filelist = m.filelist.SelectByName("stray.txt")
+	m = press(t, m, "P")
+	if !strings.Contains(m.statusMsg, "No record") {
+		t.Fatalf("status = %q", m.statusMsg)
+	}
+	m = press(t, m, "X")
+	if m.dialogMode != DialogEmptyTrash {
+		t.Fatal("X did not ask to empty the Trash")
+	}
+	m = press(t, m, "n")
+	if m.dialogMode != DialogNone {
+		t.Fatal("n did not cancel")
+	}
+}

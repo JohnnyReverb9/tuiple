@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 // drive feeds a command's messages back into the model until none are
@@ -105,7 +106,9 @@ func TestTabsByKeyAndClick(t *testing.T) {
 	}
 	// " Processes · Disk · Services": Services starts after
 	// 1 + len(" Processes ") + 1 + len(" Disk ") + 1.
-	m, _ = m.Update(tea.MouseMsg{X: 2 + 11 + 1 + 6 + 1 + 2, Y: 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	labels := tabLabels()
+	x := 2 + lipgloss.Width(labels[0]) + 2 + 1 + lipgloss.Width(labels[1]) + 2 + 1 + 1
+	m, _ = m.Update(tea.MouseMsg{X: x, Y: 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 	if m.tab != TabServices {
 		t.Fatalf("tab after click = %d", m.tab)
 	}
@@ -115,5 +118,52 @@ func TestTabsByKeyAndClick(t *testing.T) {
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.IsActive() {
 		t.Fatal("Esc did not close")
+	}
+}
+
+// Sizes measured once come back at once the next time, marked stale until
+// the new walk replaces them.
+func TestDiskSizesAreCached(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "big"), 0o755)
+	os.WriteFile(filepath.Join(dir, "big", "f"), make([]byte, 9000), 0o644)
+
+	m := New()
+	m.SetSize(120, 30)
+	m = drive(t, m, m.Start(dir))
+	m.Stop()
+	SaveSizeCache()
+
+	// A fresh window lists the folder with its old size before measuring.
+	var fresh Model
+	fresh.SetSize(120, 30)
+	cmd := fresh.Start(dir)
+	var list diskListMsg
+	for _, c := range []tea.Cmd{cmd} {
+		for _, msg := range collect(c) {
+			if l, ok := msg.(diskListMsg); ok {
+				list = l
+			}
+		}
+	}
+	if len(list.entries) != 1 || !list.entries[0].Measured || !list.entries[0].Stale || list.entries[0].Size != 9000 {
+		t.Fatalf("listing = %+v", list.entries)
+	}
+}
+
+// collect runs a command (expanding batches) and returns its messages.
+func collect(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	switch msg := cmd().(type) {
+	case tea.BatchMsg:
+		var out []tea.Msg
+		for _, c := range msg {
+			out = append(out, collect(c)...)
+		}
+		return out
+	default:
+		return []tea.Msg{msg}
 	}
 }

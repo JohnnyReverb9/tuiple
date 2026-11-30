@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 // Mouse support for the git panel and the branches popup.
@@ -63,7 +64,7 @@ func rowAt(row, cursor, total, visible int) (int, bool) {
 func tabAt(x, x0 int, titles []string) (int, bool) {
 	pos := x0 + 1
 	for i, t := range titles {
-		w := len(t) + 2
+		w := lipgloss.Width(t) + 2
 		if x >= pos && x < pos+w {
 			return i, true
 		}
@@ -95,7 +96,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	}
 	// Row 2 holds the tab titles; the body starts on row 3, column 1.
 	if !wheel && msg.Y == 2 {
-		if i, ok := tabAt(msg.X, 1, tabTitles); ok {
+		if i, ok := tabAt(msg.X, 1, tabLabels()); ok {
 			m.tab = Tab(i)
 		}
 		return m, nil
@@ -277,7 +278,7 @@ func (m BranchesPopup) handleMouse(msg tea.MouseMsg) (BranchesPopup, tea.Cmd) {
 		counts := []int{len(m.branches), len(m.remotes), len(m.tags)}
 		titles := make([]string, len(branchesViewTitles))
 		for i, t := range branchesViewTitles {
-			titles[i] = t + " " + itoa(counts[i])
+			titles[i] = branchesTabIcons[i]() + t + " " + itoa(counts[i])
 		}
 		if i, ok := tabAt(msg.X, 1, titles); ok {
 			m.setView(branchesView(i))

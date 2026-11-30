@@ -1408,7 +1408,7 @@ func (m Model) renderEntry(idx int, showIcons bool) string {
 		}
 		sp := applyBg(lipgloss.NewStyle()).Render(" ")
 		iconStr := applyBg(lipgloss.NewStyle().Foreground(iconColor)).Width(1).MaxWidth(1).Render(iconSymbol)
-		nameStr := applyBg(lipgloss.NewStyle().Foreground(cursorNameColor)).Width(nameW).Render(truncate(name, nameW)) + dotsOr(dotsW, dots, applyBg)
+		nameStr := nameAndDots(applyBg(lipgloss.NewStyle().Foreground(cursorNameColor)), name, nameW, dotsOr(dotsW, dots, applyBg), applyBg(lipgloss.NewStyle()))
 		sizeRend := applyBg(lipgloss.NewStyle()).Width(sizeColW).Align(lipgloss.Right).
 			MaxWidth(sizeColW).Render(truncate(sizeStr, sizeColW))
 		dateRend := applyBg(lipgloss.NewStyle()).Width(dateW).MaxWidth(dateW).
@@ -1428,7 +1428,7 @@ func (m Model) renderEntry(idx int, showIcons bool) string {
 		}
 		sp := applyBg(lipgloss.NewStyle()).Render(" ")
 		iconStr := applyBg(lipgloss.NewStyle()).Foreground(iconColor).Width(1).MaxWidth(1).Render(iconSymbol)
-		nameStr := applyBg(lipgloss.NewStyle()).Foreground(cursorNameColor).Width(nameW).Render(truncate(name, nameW)) + dotsOr(dotsW, dots, applyBg)
+		nameStr := nameAndDots(applyBg(lipgloss.NewStyle()).Foreground(cursorNameColor), name, nameW, dotsOr(dotsW, dots, applyBg), applyBg(lipgloss.NewStyle()))
 		sizeRend := applyBg(lipgloss.NewStyle()).Width(sizeColW).Align(lipgloss.Right).
 			MaxWidth(sizeColW).Render(truncate(sizeStr, sizeColW))
 		dateRend := applyBg(lipgloss.NewStyle()).Width(dateW).MaxWidth(dateW).
@@ -1463,7 +1463,7 @@ func (m Model) renderEntry(idx int, showIcons bool) string {
 		nameStyle = lipgloss.NewStyle().Foreground(col)
 	}
 
-	nameStr := nameStyle.Width(nameW).MaxWidth(nameW).Render(name) + dotsOr(dotsW, dots, nil)
+	nameStr := nameAndDots(nameStyle, name, nameW, dotsOr(dotsW, dots, nil), lipgloss.NewStyle())
 	sizeRendered := theme.FileSize.Width(sizeColW).Align(lipgloss.Right).
 		MaxWidth(sizeColW).Render(truncate(sizeStr, sizeColW))
 
@@ -1522,4 +1522,13 @@ func dotsOr(w int, dots func(func(lipgloss.Style) lipgloss.Style) string, bg fun
 		return ""
 	}
 	return dots(bg)
+}
+
+// nameAndDots lays out the name column: the name, its tag dots right
+// after it (as Finder shows them), then padding to fill nameW plus the
+// dots' cells. pad styles the padding (the row's background).
+func nameAndDots(style lipgloss.Style, name string, nameW int, dots string, pad lipgloss.Style) string {
+	shown := truncate(name, nameW)
+	rest := max(0, nameW-lipgloss.Width(shown))
+	return style.Render(shown) + dots + pad.Render(strings.Repeat(" ", rest))
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/JohnnyReverb9/tuiple/config"
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
@@ -343,6 +344,21 @@ func (h SettingsPopup) rows() []settingRow {
 				value: func(c config.Config) string { return onOff(c.Files.Icons) },
 				step:  func(c *config.Config, _ int) { c.Files.Icons = !c.Files.Icons },
 				reset: func(c *config.Config) { c.Files.Icons = def.Files.Icons },
+			},
+			{
+				kind:  settingChoice,
+				label: "Icon style",
+				dyn: func(c config.Config) string {
+					if c.Files.IconStyle == "simple" {
+						return "plain Unicode symbols — for a terminal font without Nerd Font glyphs"
+					}
+					return "Nerd Font glyphs: a file-type icon per language, folder and disk icons, icons in tabs"
+				},
+				value: func(c config.Config) string { return c.Files.IconStyle },
+				step: func(c *config.Config, dir int) {
+					c.Files.IconStyle = cycle(c.Files.IconStyle, []string{"nerd", "simple"}, dir)
+				},
+				reset: func(c *config.Config) { c.Files.IconStyle = def.Files.IconStyle },
 			},
 		}
 
@@ -844,7 +860,7 @@ func (h SettingsPopup) renderTitleBar() string {
 
 	var parts []string
 	for i, t := range h.tabTitles() {
-		label := " " + t + " "
+		label := " " + settingsTabLabel(t) + " "
 		if settingsTab(i) == h.tab {
 			parts = append(parts, activeStyle.Render(label))
 		} else {
@@ -1061,4 +1077,13 @@ func orEnv(raw, resolved string) string {
 		return "(" + resolved + ")"
 	}
 	return raw
+}
+
+// settingsTabLabel is a tab title with its icon, as drawn.
+func settingsTabLabel(title string) string {
+	icon := map[string]icons.UI{
+		"Delete": icons.Delete, "Files": icons.Files, "Preview": icons.Preview, "Layout": icons.Layout,
+		"Opening": icons.Open, "System": icons.Settings, "Neovim": icons.Vim,
+	}[title]
+	return icons.Sym(icon) + title
 }

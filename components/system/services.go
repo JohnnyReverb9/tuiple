@@ -3,12 +3,16 @@ package system
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnnyReverb9/tuiple/display"
 	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
@@ -64,6 +68,7 @@ func (s *services) load() tea.Cmd {
 		if err != nil {
 			msg.brewErr = err.Error()
 		}
+		msg.list = append(msg.list, agentList()...)
 		return msg
 	}
 }
@@ -113,6 +118,42 @@ func brewList() ([]Service, error) {
 	return list, nil
 }
 
+// agentList lists launchd agents (macOS's background services) installed
+// for this user or for all users, with whether each runs now. Homebrew's
+// own agents are left out: they are listed as brew services already.
+func agentList() []Service {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	running := map[string]string{} // label → pid
+	if out, err := exec.Command("launchctl", "list").Output(); err == nil {
+		for _, line := range strings.Split(string(out), "\n")[1:] {
+			if f := strings.Fields(line); len(f) == 3 {
+				running[f[2]] = f[0]
+			}
+		}
+	}
+	var list []Service
+	for _, dir := range []string{filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents"), "/Library/LaunchAgents"} {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			label := strings.TrimSuffix(e.Name(), ".plist")
+			if label == e.Name() || strings.HasPrefix(label, "homebrew.mxcl.") {
+				continue
+			}
+			status, pid := "not loaded", ""
+			if p, ok := running[label]; ok {
+				status, pid = "loaded", p
+				if p != "-" {
+					status = "running (pid " + p + ")"
+				}
+			}
+			list = append(list, Service{Kind: "agent", Name: label, Status: status, Running: pid != "" && pid != "-"})
+		}
+	}
+	return list
+}
+
 func (s services) view(w, h int) []string {
 	lines := []string{theme.ListHeader.Width(w).Render(fmt.Sprintf(" %-7s %-28s %-24s %s", "KIND", "NAME", "IMAGE", "STATUS"))}
 	if !s.loaded {
@@ -145,7 +186,7 @@ func (s services) view(w, h int) []string {
 			tail = tail[len(tail)-max(0, room):]
 		}
 		for _, l := range tail {
-			lines = append(lines, pad(theme.PreviewContent.Render(" "+cut(l, w-2)), w))
+			lines = append(lines, pad(theme.PreviewContent.Render(" "+display.Line(l, w-2)), w))
 		}
 	}
 	return lines
@@ -183,7 +224,7 @@ func (m Model) svcKey(key string) (Model, tea.Cmd) {
 		}
 		return m, func() tea.Msg {
 			out, _ := exec.Command("docker", "logs", "--tail", "200", sv.ID).CombinedOutput()
-			return logsMsg{name: sv.Name, lines: strings.Split(strings.TrimRight(string(out), "\n"), "\n")}
+			return logsMsg{name: sv.Name, lines: display.Lines(string(out))}
 		}
 	}
 	return m, nil
@@ -193,9 +234,16 @@ func (m Model) svcKey(key string) (Model, tea.Cmd) {
 // docker and brew can take several seconds, and the window stays usable.
 func serviceTask(sv Service, verb string) tea.Cmd {
 	var args []string
-	if sv.Kind == "docker" {
+	switch sv.Kind {
+	case "docker":
 		args = []string{"docker", verb, sv.ID}
-	} else {
+	case "agent":
+		if verb == "restart" {
+			args = []string{"launchctl", "kickstart", "-k", fmt.Sprintf("gui/%d/%s", os.Getuid(), sv.Name)}
+		} else {
+			args = []string{"launchctl", verb, sv.Name}
+		}
+	default:
 		args = []string{"brew", "services", verb, sv.Name}
 	}
 	title := strings.ToUpper(verb[:1]) + verb[1:] + " " + sv.Name

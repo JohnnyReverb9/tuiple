@@ -26,6 +26,7 @@ import (
 	"github.com/JohnnyReverb9/tuiple/components/system"
 	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/keys"
 	"github.com/JohnnyReverb9/tuiple/tasks"
 	"github.com/JohnnyReverb9/tuiple/theme"
@@ -159,6 +160,7 @@ const (
 	DialogNewDir
 	DialogGitDiscard // y/N confirmation before `git checkout -- <file>`
 	DialogGoToPath   // free-form path entry (Finder-style ⌘⇧G)
+	DialogEmptyTrash // y/N before emptying the Trash
 )
 
 // ── Panel enum ─────────────────────────────────────────────────────────
@@ -357,6 +359,7 @@ func NewWithSession(views []filelist.ViewState, active int) Model {
 	}
 	m.sidebar.SetCurrent(startDir)
 	m.refreshDisk()
+	m.sidebar.SetTrash(trashShown(), filesystem.TrashDir(), trashCount())
 	return m
 }
 
@@ -489,18 +492,23 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// session is compared rather than flagged; writing only happens
 		// when it differs from what is on disk.
 		m.saveSession()
-		// A disk plugged in or ejected shows up in the sidebar.
+		// A disk plugged in or ejected shows up in the sidebar, and the
+		// Trash keeps its count.
 		m.sidebar.RefreshVolumes()
+		m.sidebar.SetTrash(trashShown(), filesystem.TrashDir(), trashCount())
 		m.refreshDisk()
-		if info, err := os.Stat(m.currentPath); err == nil {
-			if info.ModTime().After(m.lastDirMod) {
+		// Where the watcher works it reports directory changes the moment
+		// they happen; the modification-time check is the fallback — and
+		// for the Trash, which macOS may keep closed to watching.
+		if m.watcher == nil || m.inTrash() {
+			if info, err := os.Stat(m.currentPath); err == nil && info.ModTime().After(m.lastDirMod) {
 				m.lastDirMod = info.ModTime()
 				pollCmds = append(pollCmds, m.listCmd(filelist.RefreshListMsg{}))
 			}
 		}
-		// The directory stat above is cheap and runs every tick; the git
-		// probe forks three commands, so it only runs as often as the
-		// configured refresh interval allows.
+		// Git status runs in the background (two git calls), as often as
+		// the configured refresh interval allows: an edit deep inside the
+		// repository changes it without touching the folder on screen.
 		interval := time.Duration(config.Get().Git.PollSeconds) * time.Second
 		if time.Since(m.lastGitPoll) >= interval {
 			m.lastGitPoll = time.Now()
@@ -596,6 +604,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if _, _, _, open := m.topPopup(); open {
 			wheel := mouse.Button == tea.MouseButtonWheelUp || mouse.Button == tea.MouseButtonWheelDown
 			press := mouse.Action == tea.MouseActionPress && mouse.Button == tea.MouseButtonLeft
+			m.sizePopups() // the popups place rows by their size
 			local, inside := m.popupMouse(mouse)
 			if !wheel && !(press && inside) {
 				return m, nil
@@ -765,6 +774,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.updateSizes()
+		m.sizePopups()
 		if !m.ready {
 			m.refreshGit()
 		}
@@ -1234,50 +1244,59 @@ func (m Model) View() string {
 // (the file history sits on top of the git panel); the topmost is the one
 // drawn, and the order below is bottom to top. Mouse handling uses the
 // same placement to turn screen positions into positions in the box.
+// sizePopups gives every popup its size for the current window. The
+// popups lay their rows out from it, both to draw and to tell which row a
+// click hit, so it must be set on the models themselves, not on a copy
+// made for drawing.
+func (m *Model) sizePopups() {
+	contentH := m.contentHeight()
+	m.searchOverlay.SetSize(m.searchWidth(), contentH)
+	m.gitOverlay.SetSize(m.width*4/5, contentH)
+	m.branchesPopup.SetSize(m.width*3/5, contentH*3/4)
+	m.fileHistoryPopup.SetSize(m.width*4/5, contentH*4/5)
+	m.blamePopup.SetSize(m.width*4/5, contentH*4/5)
+	m.historyPopup.SetSize(m.width*4/5, contentH*4/5)
+	m.systemPanel.SetSize(m.width*9/10, contentH)
+	m.settingsPopup.SetSize(m.width*4/5, contentH*4/5)
+	m.tasksPanel.SetSize(min(m.width-4, 110), contentH*3/4)
+	m.picker.SetSize(m.width, contentH)
+}
+
 func (m Model) topPopup() (box string, x, y int, ok bool) {
+	m.sizePopups()
 	contentH := m.contentHeight()
 	atTop := false
 	if m.searchOverlay.IsActive() {
-		m.searchOverlay.SetSize(m.searchWidth(), contentH)
 		box = m.searchOverlay.View()
 	}
 	if m.gitOverlay.IsActive() {
-		m.gitOverlay.SetSize(m.width*4/5, contentH)
 		box = m.gitOverlay.View()
 	}
 	if m.branchesPopup.IsActive() {
-		m.branchesPopup.SetSize(m.width*3/5, contentH*3/4)
 		box = m.branchesPopup.View()
 	}
 	if m.fileHistoryPopup.IsActive() {
-		m.fileHistoryPopup.SetSize(m.width*4/5, contentH*4/5)
 		box = m.fileHistoryPopup.View()
 	}
 	if m.blamePopup.IsActive() {
-		m.blamePopup.SetSize(m.width*4/5, contentH*4/5)
 		box = m.blamePopup.View()
 	}
 	if m.historyPopup.IsActive() {
-		m.historyPopup.SetSize(m.width*4/5, contentH*4/5)
 		box = m.historyPopup.View()
 	}
 	if m.systemPanel.IsActive() {
-		m.systemPanel.SetSize(m.width*9/10, contentH)
 		box = m.systemPanel.View()
 	}
 	if m.tagsPopup.IsActive() {
 		box = m.tagsPopup.View()
 	}
 	if m.settingsPopup.IsActive() {
-		m.settingsPopup.SetSize(m.width*4/5, contentH*4/5)
 		box = m.settingsPopup.View()
 	}
 	if m.tasksPanel.IsActive() {
-		m.tasksPanel.SetSize(min(m.width-4, 110), contentH*3/4)
 		box = m.tasksPanel.View(m.tasks)
 	}
 	if m.picker.IsActive() {
-		m.picker.SetSize(m.width, contentH)
 		box = m.picker.View()
 		// A quick-open box belongs near the top, where the eye already
 		// is, not dead centre.
@@ -1497,6 +1516,7 @@ func (m Model) modalActive() bool {
 // directory is read, and again after every settings change.
 func ApplyGlobalConfig(c config.Config) {
 	keys.SetOverrides(c.Keys.Bindings)
+	icons.SetStyle(c.Files.IconStyle)
 	filesystem.SetSortOptions(c.Files.DirsFirst, c.Files.Reverse)
 	filesystem.SetFormatOptions(c.Files.TimeFormat, c.Files.BinaryUnits)
 }
@@ -1518,6 +1538,7 @@ func (m *Model) listCmd(msg tea.Msg) tea.Cmd {
 func (m *Model) applySettings() tea.Cmd {
 	c := config.Get()
 	ApplyGlobalConfig(c)
+	m.sidebar.SetTrash(trashShown(), filesystem.TrashDir(), trashCount())
 
 	var cmds []tea.Cmd
 	cmds = append(cmds, m.listCmd(filelist.SetShowHiddenMsg{Show: c.Files.ShowHidden}))
@@ -1684,6 +1705,14 @@ func (m Model) updateDialog(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.gitDiscardPath = ""
 			}
 			return m, discardCmd
+		}
+
+		if m.dialogMode == DialogEmptyTrash {
+			m.dialogMode = DialogNone
+			if s := msg.String(); s == "y" || s == "Y" {
+				return m, emptyTrashTask()
+			}
+			return m, nil
 		}
 
 		if m.dialogMode == DialogDelete {

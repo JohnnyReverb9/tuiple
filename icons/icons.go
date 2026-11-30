@@ -1,6 +1,6 @@
-// Package icons maps file types to Unicode symbols and colors.
-// Designed to work with SF Mono and standard macOS Terminal
-// (no Nerd Font required).
+// Package icons maps file types to symbols and colours: Nerd Font glyphs
+// by default (see nerd.go), or plain Unicode symbols that need no special
+// font with files.icon_style set to "simple".
 package icons
 
 import "github.com/charmbracelet/lipgloss"
@@ -141,6 +141,9 @@ var nameMap = map[string]Icon{
 
 // GetIcon returns the appropriate icon for a file entry.
 func GetIcon(name, ext string, isDir, isExec, isSymlink bool) Icon {
+	if style == Nerd {
+		return nerdIcon(name, ext, isDir, isExec, isSymlink)
+	}
 	if isSymlink {
 		return FileLink
 	}

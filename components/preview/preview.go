@@ -17,7 +17,9 @@ import (
 
 	"github.com/JohnnyReverb9/tuiple/components/preview/mediarender"
 	"github.com/JohnnyReverb9/tuiple/config"
+	"github.com/JohnnyReverb9/tuiple/display"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
@@ -636,7 +638,9 @@ func (m Model) View() string {
 	if m.focused {
 		nameStyle = nameStyle.Foreground(theme.AccentBlue)
 	}
-	sections = append(sections, nameStyle.MaxWidth(inner).Render(m.info.Name))
+	icon := icons.GetIcon(m.info.Name, strings.ToLower(filepath.Ext(m.info.Name)), m.isDir, false, m.info.Link != "")
+	sections = append(sections, lipgloss.NewStyle().Foreground(icon.Color).Render(icon.Symbol)+" "+
+		nameStyle.MaxWidth(max(1, inner-2)).Render(m.info.Name))
 	sections = append(sections, renderInfoRows(infoRows(m.info, m.gitCode()), inner)...)
 	sections = append(sections, "") // spacer
 
@@ -675,14 +679,14 @@ func (m Model) View() string {
 				case m.isDir || !showLineNumbers:
 					visible[i-start] = theme.PreviewContent.
 						MaxWidth(max(1, inner)).
-						Render(expandTabs(lines[i]))
+						Render(display.Line(lines[i], max(1, inner)))
 				default:
 					lineNum := theme.PreviewLineNum.
 						Width(numW).Align(lipgloss.Right).
 						Render(fmt.Sprintf("%d", i+1))
 					lineContent := theme.PreviewContent.
 						MaxWidth(max(1, inner-numW-2)).
-						Render(expandTabs(lines[i]))
+						Render(display.Line(lines[i], max(1, inner-numW-2)))
 					visible[i-start] = lineNum + "  " + lineContent
 				}
 			}

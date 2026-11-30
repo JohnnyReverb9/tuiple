@@ -167,6 +167,12 @@ func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) 
 		return m, nil, true
 	case keys.System:
 		return m, m.systemPanel.Start(m.currentPath), true
+	case keys.PutBack:
+		next, cmd := m.putBack()
+		return next.(Model), cmd, true
+	case keys.EmptyTrash:
+		m.dialogMode = DialogEmptyTrash
+		return m, nil, true
 	case keys.Spotlight:
 		return m, m.openSpotlight(), true
 	case keys.Tags:

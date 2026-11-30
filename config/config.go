@@ -72,6 +72,7 @@ type FilesConfig struct {
 	Reverse    bool     `json:"reverse_sort"`
 	DirsFirst  bool     `json:"dirs_first"`
 	Icons      bool     `json:"icons"`
+	IconStyle  string   `json:"icon_style"` // nerd | simple
 	StartDir   StartDir `json:"start_dir"`
 
 	// TimeFormat picks how the Modified column reads: "short"
@@ -204,6 +205,7 @@ func Defaults() Config {
 			Reverse:       false,
 			DirsFirst:     true,
 			Icons:         true,
+			IconStyle:     "nerd",
 			StartDir:      StartInHome,
 			TimeFormat:    "short",
 			BinaryUnits:   true,
@@ -363,6 +365,9 @@ func sanitize(c *Config) {
 	}
 	c.Delete.TimerSeconds = clamp(c.Delete.TimerSeconds, 3, 600)
 
+	if c.Files.IconStyle != "simple" {
+		c.Files.IconStyle = "nerd"
+	}
 	switch c.Files.StartDir {
 	case StartInHome, StartInCwd, StartWithLast:
 	default:

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,7 +42,20 @@ type processes struct {
 	sortBy  procSort
 	err     error
 	ticking bool
+	// picked is set once a process was chosen by hand; from then on the
+	// cursor follows it as the list re-sorts. Until then it stays on the
+	// top row, instead of chasing whichever process happened to be first.
+	picked bool
+
+	// cpu and mem are the history the charts draw: the share of all cores
+	// in use, and of memory taken, per sample (0..1).
+	cpu, mem []float64
+	memUsed  int64
+	memTotal int64
 }
+
+// chartRows is how many page rows the charts take, labels included.
+const chartRows = 6
 
 type procsMsg struct {
 	list []Proc
@@ -74,12 +88,18 @@ func (p *processes) apply(msg procsMsg) {
 		p.err = msg.err
 		return
 	}
-	// Keep the cursor on the same process across refreshes.
+	// Keep the cursor on the same process across refreshes — once one
+	// was picked; before that, on the top row.
 	keep := 0
-	if cur := p.shown(); p.cursor < len(cur) {
+	if cur := p.shown(); p.picked && p.cursor < len(cur) {
 		keep = cur[p.cursor].PID
 	}
 	p.err, p.list = nil, msg.list
+	p.sample()
+	if !p.picked {
+		p.cursor = 0
+		return
+	}
 	for i, pr := range p.shown() {
 		if pr.PID == keep {
 			p.cursor = i
@@ -87,6 +107,55 @@ func (p *processes) apply(msg procsMsg) {
 		}
 	}
 	p.cursor = clampIdx(p.cursor, len(p.list))
+}
+
+// sample adds the current totals to the chart history. CPU is the sum of
+// the processes' shares over the number of cores; memory the sum of their
+// resident sizes over the machine's RAM — close to Activity Monitor's
+// "memory used", and free to compute from the ps run already made.
+func (p *processes) sample() {
+	var cpu float64
+	var rss int64
+	for _, pr := range p.list {
+		cpu += pr.CPU
+		rss += pr.RSS
+	}
+	if p.memTotal == 0 {
+		p.memTotal = totalMemory()
+	}
+	p.memUsed = rss
+	push := func(h []float64, v float64) []float64 {
+		h = append(h, v)
+		if len(h) > historyLen {
+			h = h[len(h)-historyLen:]
+		}
+		return h
+	}
+	p.cpu = push(p.cpu, cpu/100/float64(runtime.NumCPU()))
+	if p.memTotal > 0 {
+		p.mem = push(p.mem, float64(rss)/float64(p.memTotal))
+	}
+}
+
+// charts draws the CPU and memory charts side by side.
+func (p processes) charts(w int) []string {
+	half := (w - 3) / 2
+	chartW := max(10, half-2)
+	last := func(h []float64) float64 {
+		if len(h) == 0 {
+			return 0
+		}
+		return h[len(h)-1]
+	}
+	cpuLabel := fmt.Sprintf(" CPU  %3.0f%%  ·  %d cores", last(p.cpu)*100, runtime.NumCPU())
+	memLabel := fmt.Sprintf(" Memory  %s of %s", filesystem.FormatSize(p.memUsed), filesystem.FormatSize(p.memTotal))
+	left := chart(p.cpu, chartW, chartRows-2, theme.AccentBlue)
+	right := chart(p.mem, chartW, chartRows-2, theme.AccentMagenta)
+	lines := []string{pad(theme.Bold.Render(cpuLabel), half+1) + pad(theme.Bold.Render(memLabel), half)}
+	for i := range left {
+		lines = append(lines, pad(" "+left[i], half+1)+pad(right[i], half))
+	}
+	return append(lines, "")
 }
 
 // readProcs runs ps, which speaks the same POSIX options on macOS and
@@ -128,8 +197,10 @@ func (p processes) shown() []Proc {
 }
 
 func (p processes) view(w, h int) []string {
+	charts := p.charts(w)
+	h -= len(charts)
 	header := fmt.Sprintf(" %7s  %6s  %6s  %9s  %s", "PID", "CPU %", "MEM %", "MEMORY", "NAME  (sorted by "+procSortNames[p.sortBy]+")")
-	lines := []string{theme.ListHeader.Width(w).Render(header)}
+	lines := append(charts, theme.ListHeader.Width(w).Render(header))
 	if p.err != nil {
 		return append(lines, theme.ErrorMsg.Render("  ps: "+p.err.Error()))
 	}
@@ -149,8 +220,10 @@ func (m Model) procKey(key string) (Model, tea.Cmd) {
 	switch key {
 	case "up", "k":
 		m.move(-1)
+		m.proc.picked = true
 	case "down", "j":
 		m.move(1)
+		m.proc.picked = true
 	case "s":
 		m.proc.sortBy = (m.proc.sortBy + 1) % procSort(len(procSortNames))
 		m.proc.cursor = 0

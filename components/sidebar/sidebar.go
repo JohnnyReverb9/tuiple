@@ -8,9 +8,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/JohnnyReverb9/tuiple/bookmarks"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
+	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
@@ -22,8 +24,10 @@ type NavigateMsg struct {
 // ── Internal types ─────────────────────────────────────────────────────
 
 type item struct {
-	name string
-	path string
+	name  string
+	path  string
+	trash bool   // the Trash entry
+	badge string // dim note at the right edge (the Trash's item count)
 }
 
 type section struct {
@@ -51,10 +55,10 @@ func New() Model {
 	home := filesystem.HomeDir()
 
 	favItems := filterExisting([]item{
-		{"Home", home},
-		{"Desktop", filepath.Join(home, "Desktop")},
-		{"Documents", filepath.Join(home, "Documents")},
-		{"Downloads", filepath.Join(home, "Downloads")},
+		{name: "Home", path: home},
+		{name: "Desktop", path: filepath.Join(home, "Desktop")},
+		{name: "Documents", path: filepath.Join(home, "Documents")},
+		{name: "Downloads", path: filepath.Join(home, "Downloads")},
 	})
 
 	// Add dynamic favorites
@@ -76,12 +80,32 @@ func New() Model {
 	}
 }
 
+// SetTrash shows or hides the Trash at the end of LOCATIONS, with count
+// beside it ("" for none or unknown).
+func (m *Model) SetTrash(show bool, path, count string) {
+	for i, s := range m.sections {
+		if s.title != "LOCATIONS" {
+			continue
+		}
+		items := s.items[:0:0]
+		for _, it := range s.items {
+			if !it.trash {
+				items = append(items, it)
+			}
+		}
+		if show {
+			items = append(items, item{name: "Trash", path: path, trash: true, badge: count})
+		}
+		m.sections[i].items = items
+	}
+}
+
 // EjectMsg asks the app to eject the volume mounted at Path.
 type EjectMsg struct{ Path string }
 
 // locations is the startup disk and every volume mounted under /Volumes.
 func locations() []item {
-	items := []item{{"Macintosh HD", "/"}}
+	items := []item{{name: "Macintosh HD", path: "/"}}
 	if volumes, err := os.ReadDir("/Volumes"); err == nil {
 		for _, v := range volumes {
 			path := filepath.Join("/Volumes", v.Name())
@@ -103,6 +127,12 @@ func (m *Model) RefreshVolumes() bool {
 	for i, s := range m.sections {
 		if s.title != "LOCATIONS" {
 			continue
+		}
+		// The Trash rides along at the end; keep it as it is.
+		for _, it := range s.items {
+			if it.trash {
+				fresh = append(fresh, it)
+			}
 		}
 		if len(s.items) == len(fresh) {
 			same := true
@@ -283,12 +313,15 @@ func (m Model) View() string {
 		lines = append(lines, theme.SidebarSection.Render(s.title))
 
 		for _, it := range s.items {
-			name := it.name
+			name := iconFor(it) + it.name
 
-			// An external volume carries an eject mark at the right edge.
+			// An external volume carries an eject mark at the right edge,
+			// the Trash how many items it holds.
 			eject := ""
 			if Ejectable(it.path) {
 				eject = "⏏"
+			} else if it.badge != "" {
+				eject = theme.Dim.Render(it.badge)
 			}
 
 			// Truncate if needed. The "..." marker is 3 cells (it used to
@@ -296,7 +329,7 @@ func (m Model) View() string {
 			// have to reserve 3 cells for it, not 1.
 			maxW := m.width - 2 - lipgloss.Width(eject)
 			if maxW > 3 && lipgloss.Width(name) > maxW {
-				name = name[:maxW-3] + "..."
+				name = ansi.Truncate(name, maxW, "...") // by cells: names can be Cyrillic, icons wide
 			}
 
 			// Pad to fill row, the eject mark last.
@@ -348,4 +381,25 @@ func (m Model) View() string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// iconFor is the icon in front of a sidebar entry ("" with the simple
+// icon set).
+func iconFor(it item) string {
+	home := filesystem.HomeDir()
+	switch {
+	case it.trash:
+		return icons.Sym(icons.Trash)
+	case it.path == home:
+		return icons.Sym(icons.Home)
+	case it.path == "/" || Ejectable(it.path):
+		return icons.Sym(icons.Disk)
+	case it.path == filepath.Join(home, "Desktop"):
+		return icons.Sym(icons.Desktop)
+	case it.path == filepath.Join(home, "Documents"):
+		return icons.Sym(icons.Documents)
+	case it.path == filepath.Join(home, "Downloads"):
+		return icons.Sym(icons.Downloads)
+	}
+	return icons.Sym(icons.Folder)
 }

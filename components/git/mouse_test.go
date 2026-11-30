@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func clickAt(x, y int) tea.MouseMsg {
@@ -51,7 +52,7 @@ func TestPanelMouseStagesAndSwitchesTabs(t *testing.T) {
 	if !strings.Contains(tabRow, "Log") {
 		t.Fatalf("tab row = %q", tabRow)
 	}
-	m, _ = m.Update(clickAt(12, 2)) // on "Log"
+	m, _ = m.Update(clickAt(tabX(tabLabels(), 1, 1), 2)) // on "Log"
 	if m.tab != TabLog {
 		t.Fatalf("tab = %d", m.tab)
 	}
@@ -92,8 +93,18 @@ func TestBranchesPopupMouse(t *testing.T) {
 		}
 	}
 
-	p, _ = p.Update(clickAt(16, 2)) // "Remotes 0" after " Branches 4 ·"
+	titles := []string{branchesTabIcons[0]() + "Branches 4", branchesTabIcons[1]() + "Remotes 0", branchesTabIcons[2]() + "Tags 0"}
+	p, _ = p.Update(clickAt(tabX(titles, 1, 1), 2))
 	if p.view != viewRemotes {
 		t.Fatalf("view = %d", p.view)
 	}
+}
+
+// tabX is a column inside tab i of a " A · B · C" line starting at x0.
+func tabX(labels []string, i, x0 int) int {
+	pos := x0 + 1
+	for j := 0; j < i; j++ {
+		pos += lipgloss.Width(labels[j]) + 3
+	}
+	return pos + 1
 }

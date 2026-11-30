@@ -4,6 +4,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 // Mouse on the settings screen, in box coordinates ((0, 0) is the border's
@@ -32,7 +33,7 @@ func (h SettingsPopup) handleMouse(msg tea.MouseMsg) (SettingsPopup, tea.Cmd) {
 	if msg.Y == 1 {
 		pos := 1 + len(" Settings") + 4
 		for i, t := range h.tabTitles() {
-			w := len(t) + 2
+			w := lipgloss.Width(settingsTabLabel(t)) + 2
 			if msg.X >= pos && msg.X < pos+w {
 				h.setTab(settingsTab(i))
 				return h, nil

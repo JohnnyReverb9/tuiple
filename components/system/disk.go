@@ -1,16 +1,19 @@
 package system
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
@@ -22,6 +25,7 @@ type DiskEntry struct {
 	IsDir    bool
 	Size     int64
 	Measured bool // a folder's size is known (files always are)
+	Stale    bool // the size is last time's, being measured again
 }
 
 type disk struct {
@@ -75,6 +79,11 @@ func (d *disk) open(dir string) tea.Cmd {
 			}
 			if e.IsDir {
 				dirs = append(dirs, e.Path)
+				// Last time's size shows at once; the walk below
+				// replaces it when it is done.
+				if size, ok := cachedSize(e.Path); ok {
+					e.Size, e.Measured, e.Stale = size, true, true
+				}
 			} else {
 				if info, err := it.Info(); err == nil {
 					e.Size = info.Size()
@@ -90,7 +99,10 @@ func (d *disk) open(dir string) tea.Cmd {
 				if diskGen.Load() != gen {
 					return
 				}
-				size, _ := measure(p, gen)
+				size, complete := measure(p, gen)
+				if complete {
+					storeSize(p, size)
+				}
 				ch <- diskSizeMsg{gen: gen, path: p, size: size}
 			}
 		}()
@@ -150,7 +162,7 @@ func (d *disk) apply(msg tea.Msg) tea.Cmd {
 		}
 		for i := range d.entries {
 			if d.entries[i].Path == msg.path {
-				d.entries[i].Size, d.entries[i].Measured = msg.size, true
+				d.entries[i].Size, d.entries[i].Measured, d.entries[i].Stale = msg.size, true, false
 			}
 		}
 		d.sort()
@@ -176,7 +188,7 @@ func (d *disk) sort() {
 func (d disk) total() (size int64, pending int) {
 	for _, e := range d.entries {
 		size += e.Size
-		if !e.Measured {
+		if !e.Measured || e.Stale {
 			pending++
 		}
 	}
@@ -187,7 +199,7 @@ func (d disk) view(w, h int) []string {
 	total, pending := d.total()
 	head := fmt.Sprintf(" %s  —  %s", d.path, filesystem.FormatSize(total))
 	if pending > 0 {
-		head += fmt.Sprintf("  (measuring %d more…)", pending)
+		head += fmt.Sprintf("  (updating %d…)", pending)
 	}
 	lines := []string{theme.ListHeader.Width(w).MaxWidth(w).Render(cut(head, w))}
 	if d.err != nil {
@@ -204,6 +216,9 @@ func (d disk) view(w, h int) []string {
 		bar := theme.Muted.Render(strings.Repeat("·", barW))
 		if e.Measured {
 			size = fmt.Sprintf("%8s", filesystem.FormatSize(e.Size))
+			if e.Stale {
+				size = theme.Dim.Render(size) // last time's, being re-measured
+			}
 			frac := 0.0
 			if total > 0 {
 				frac = float64(e.Size) / float64(total)
@@ -267,4 +282,66 @@ func (m Model) diskKey(key string) (Model, tea.Cmd) {
 		})
 	}
 	return m, nil
+}
+
+// ── Size cache ─────────────────────────────────────────────────────────
+//
+// Folder sizes from earlier walks, kept on disk, so opening the page on a
+// big folder shows numbers at once instead of after a long walk. They are
+// shown as they were and replaced as fresh walks finish.
+
+var sizeCache struct {
+	sync.Mutex
+	sizes  map[string]int64
+	loaded bool
+	dirty  bool
+}
+
+// cachePath sits next to the settings file, like the session.
+func cachePath() string {
+	return filepath.Join(filepath.Dir(config.Path()), "folder-sizes.json")
+}
+
+func cachedSize(path string) (int64, bool) {
+	sizeCache.Lock()
+	defer sizeCache.Unlock()
+	if !sizeCache.loaded {
+		sizeCache.loaded = true
+		sizeCache.sizes = map[string]int64{}
+		if data, err := os.ReadFile(cachePath()); err == nil {
+			_ = json.Unmarshal(data, &sizeCache.sizes)
+		}
+	}
+	s, ok := sizeCache.sizes[path]
+	return s, ok
+}
+
+func storeSize(path string, size int64) {
+	sizeCache.Lock()
+	defer sizeCache.Unlock()
+	if sizeCache.sizes == nil {
+		sizeCache.sizes = map[string]int64{}
+	}
+	if old, ok := sizeCache.sizes[path]; !ok || old != size {
+		sizeCache.sizes[path] = size
+		sizeCache.dirty = true
+	}
+}
+
+// SaveSizeCache writes the cache out when it changed. The app calls it
+// when the window closes.
+func SaveSizeCache() {
+	sizeCache.Lock()
+	defer sizeCache.Unlock()
+	path := cachePath()
+	if !sizeCache.dirty || path == "" {
+		return
+	}
+	data, err := json.Marshal(sizeCache.sizes)
+	if err != nil || os.MkdirAll(filepath.Dir(path), 0o755) != nil {
+		return
+	}
+	if os.WriteFile(path+".tmp", data, 0o644) == nil && os.Rename(path+".tmp", path) == nil {
+		sizeCache.dirty = false
+	}
 }

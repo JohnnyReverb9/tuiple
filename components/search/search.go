@@ -25,6 +25,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/sahilm/fuzzy"
 
+	"github.com/JohnnyReverb9/tuiple/display"
 	"github.com/JohnnyReverb9/tuiple/filesystem"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
@@ -475,8 +476,8 @@ func (m Model) View() string {
 	numW := len(strconv.Itoa(m.previewFrom + len(m.preview)))
 	for i, text := range m.preview {
 		n := m.previewFrom + i
-		text = strings.ReplaceAll(text, "\t", "    ")
 		num := fmt.Sprintf(" %*d  ", numW, n)
+		text = display.Line(text, max(1, w-lipgloss.Width(num)))
 		if n == m.previewHit {
 			hit := lipgloss.NewStyle().Background(theme.BgSelected)
 			line := hit.Foreground(theme.AccentBlue).Bold(true).Render(num) +
