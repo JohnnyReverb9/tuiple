@@ -785,3 +785,99 @@ func TestTabStripLayout(t *testing.T) {
 		t.Fatalf("row %d = %q, not the first entry", m.chromeTop()+1, lines[m.chromeTop()+1])
 	}
 }
+
+// ( and ) move the tab in front; dragging a tab along the strip moves it
+// as far as the pointer goes. Each tab keeps its own directory.
+func TestTabsReorder(t *testing.T) {
+	root := project(t)
+	m := newTestModel(t, root)
+	dirs := []string{root, filepath.Join(root, "sub"), filepath.Join(root, "other")}
+	for i, d := range dirs {
+		if i > 0 {
+			m = press(t, m, "t")
+		}
+		next, cmd := m.goTo(d, "")
+		m = settle(t, next, cmd)
+	}
+	order := func() []string {
+		m.stashTab()
+		var out []string
+		for _, tab := range m.tabs {
+			out = append(out, filepath.Base(tab.CurrentPath()))
+		}
+		return out
+	}
+	want := func(active int, names ...string) {
+		t.Helper()
+		if got := strings.Join(order(), " "); got != strings.Join(names, " ") || m.tabIdx != active {
+			t.Fatalf("tabs %q active %d, want %q active %d", got, m.tabIdx, strings.Join(names, " "), active)
+		}
+	}
+	base := filepath.Base(root)
+	want(2, base, "sub", "other")
+	m = press(t, m, "(")
+	want(1, base, "other", "sub")
+	m = press(t, m, "(")
+	m = press(t, m, "(") // already first: stays
+	want(0, "other", base, "sub")
+	if m.currentPath != dirs[2] {
+		t.Fatalf("the moved tab shows %q", m.currentPath)
+	}
+	m = press(t, m, ")")
+	want(1, base, "other", "sub")
+
+	// Grab the first tab and drag it onto the last.
+	cells, _, _ := m.tabLayout()
+	mouse := func(x int, action tea.MouseAction) {
+		next, cmd := m.Update(tea.MouseMsg{X: x, Y: 0, Action: action, Button: tea.MouseButtonLeft})
+		m = settle(t, next.(Model), cmd)
+	}
+	mouse(cells[0].x0+1, tea.MouseActionPress)
+	mouse(cells[1].x0+1, tea.MouseActionMotion)
+	mouse(cells[2].x0+1, tea.MouseActionMotion)
+	mouse(cells[2].x0+1, tea.MouseActionRelease)
+	want(2, "other", "sub", base)
+	if m.tabDrag || m.currentPath != root {
+		t.Fatalf("after the drag: dragging %v, showing %q", m.tabDrag, m.currentPath)
+	}
+	// With the button let go, moving the pointer moves nothing.
+	mouse(cells[0].x0+1, tea.MouseActionMotion)
+	want(2, "other", "sub", base)
+}
+
+// A narrow tab dragged over a wide one does not flip back and forth when
+// the pointer, after the swap, is over the wide one again.
+func TestTabDragDoesNotFlipBetweenWidths(t *testing.T) {
+	root := project(t)
+	long := filepath.Join(root, "a-folder-with-a-rather-long-name")
+	os.MkdirAll(long, 0o755)
+	m := newTestModel(t, root)
+	next, cmd := m.goTo(filepath.Join(root, "sub"), "")
+	m = settle(t, next, cmd)
+	m = press(t, m, "t")
+	next, cmd = m.goTo(long, "")
+	m = settle(t, next, cmd)
+
+	cells, _, _ := m.tabLayout()
+	mouse := func(x int, action tea.MouseAction) {
+		next, cmd := m.Update(tea.MouseMsg{X: x, Y: 0, Action: action, Button: tea.MouseButtonLeft})
+		m = settle(t, next.(Model), cmd)
+	}
+	mouse(cells[0].x0+1, tea.MouseActionPress) // grab "sub"
+	x := cells[1].x0 + 1                       // just inside the long tab
+	for i := 0; i < 4; i++ {
+		mouse(x, tea.MouseActionMotion)
+	}
+	m.stashTab()
+	if got := filepath.Base(m.tabs[0].CurrentPath()); got != "sub" || m.tabIdx != 0 {
+		t.Fatalf("first tab %q, active %d: the short tab jumped before the pointer passed the long one", got, m.tabIdx)
+	}
+	// Further along it does move, once.
+	cells, _, _ = m.tabLayout()
+	for i := 0; i < 4; i++ {
+		mouse(cells[1].x1-1, tea.MouseActionMotion)
+	}
+	if m.tabIdx != 1 {
+		t.Fatalf("active %d after dragging to the end, want 1", m.tabIdx)
+	}
+}

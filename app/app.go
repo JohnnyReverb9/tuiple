@@ -186,6 +186,8 @@ type Model struct {
 	tabs       []filelist.Model
 	tabIdx     int
 	closedTabs []string // directories of closed tabs, for reopening
+	// tabDrag is set while a tab grabbed on the strip is being dragged.
+	tabDrag bool
 
 	picker picker.Model // command palette / recent places
 	// infoBox is the rendered "Get info" popup; empty when closed.

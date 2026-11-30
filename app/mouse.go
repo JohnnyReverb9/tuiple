@@ -19,8 +19,9 @@ import (
 // title it sorts by that column. The middle button is the browser's:
 // close the tab it is on, open the folder it is on in a new one.
 //
-// Only presses are acted on. Motion and release events are dropped,
-// which also keeps a drag across the window from flooding the loop.
+// Only presses are acted on, with one exception: a tab grabbed on the
+// strip follows the pointer until the button is let go, which reorders
+// the tabs. Other motion and release events are dropped.
 
 // doubleClickWindow is how close two clicks on a row must be to open it.
 const doubleClickWindow = 450 * time.Millisecond
@@ -33,6 +34,19 @@ type click struct {
 }
 
 func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+	if m.tabDrag {
+		switch msg.Action {
+		case tea.MouseActionMotion:
+			if idx, ok := m.tabAt(msg.X); ok && idx != m.tabIdx {
+				return m.dragTabTo(idx, msg.X)
+			}
+			return m, nil
+		case tea.MouseActionRelease:
+			m.tabDrag = false
+			return m, nil
+		}
+		m.tabDrag = false
+	}
 	wheel := msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown
 	press := msg.Action == tea.MouseActionPress &&
 		(msg.Button == tea.MouseButtonLeft || msg.Button == tea.MouseButtonMiddle)
@@ -93,6 +107,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		if middle {
 			return m.closeTab(idx)
 		}
+		m.tabDrag = true // a drag from here moves the tab
 		return m.switchTab(idx)
 	}
 

@@ -72,6 +72,45 @@ func (m Model) switchTab(idx int) (Model, tea.Cmd) {
 	return m, cmd
 }
 
+// moveTab moves the tab in front to position to, shifting the ones in
+// between — the keys move it one step, a drag on the strip any distance.
+func (m Model) moveTab(to int) (Model, tea.Cmd) {
+	from := m.tabIdx
+	if len(m.tabs) < 2 {
+		m.statusMsg = "Only one tab — t opens another"
+		return m, nil
+	}
+	if to < 0 || to >= len(m.tabs) || to == from {
+		return m, nil
+	}
+	m.stashTab()
+	tab := m.tabs[from]
+	tabs := append(append([]filelist.Model(nil), m.tabs[:from]...), m.tabs[from+1:]...)
+	tabs = append(tabs[:to], append([]filelist.Model{tab}, tabs[to:]...)...)
+	m.tabs, m.tabIdx = tabs, to
+	m.sessionDirty = true
+	return m, nil
+}
+
+// dragTabTo moves the dragged tab onto position to, where the pointer at
+// column x is. Tabs differ in width, so after a narrow tab trades places
+// with a wide one the pointer can end up over the neighbour again; the
+// move counts only if the pointer is on the moved tab or past it, or the
+// two would trade places back and forth at every twitch.
+func (m Model) dragTabTo(to, x int) (Model, tea.Cmd) {
+	moved, cmd := m.moveTab(to)
+	cells, _, _ := moved.tabLayout()
+	for _, c := range cells {
+		if c.idx != moved.tabIdx {
+			continue
+		}
+		if (to > m.tabIdx && x < c.x0) || (to < m.tabIdx && x >= c.x1) {
+			return m, nil
+		}
+	}
+	return moved, cmd
+}
+
 // cycleTab steps to the neighbouring tab, wrapping at the ends.
 func (m Model) cycleTab(dir int) (Model, tea.Cmd) {
 	n := len(m.tabs)

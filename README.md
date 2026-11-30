@@ -32,7 +32,8 @@ and runs the one you pick in the terminal. `I` is Finder's Get Info.
 
 It has tabs, and they work the way Finder's do with the Cmd taken off the
 shortcut: `t` opens one, `w` closes it, `{` and `}` step between them, a digit
-jumps straight to that tab. Each tab keeps its own directory, cursor, marks,
+jumps straight to that tab, `(` and `)` move it left or right — or drag it
+along the strip with the mouse. Each tab keeps its own directory, cursor, marks,
 sort order and history; `[` and `]` go back and forward through that history
 the way a browser does. Set `files.start_dir` to `last` and the tabs you had
 open come back the next time you start, each as you left it: the cursor on the
@@ -184,6 +185,7 @@ Tabs
 | `w` | Close tab |
 | `Ctrl+T` | Reopen the tab just closed |
 | `{` / `}` | Previous / next tab |
+| `(` / `)` | Move the tab left / right (or drag it on the strip) |
 | `1` … `9` | Jump to that tab |
 
 Files

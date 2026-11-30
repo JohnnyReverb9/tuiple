@@ -67,6 +67,8 @@ const (
 	TabNext       Action = "tab-next"
 	TabPrev       Action = "tab-prev"
 	TabJump       Action = "tab-jump"
+	TabMoveLeft   Action = "tab-move-left"
+	TabMoveRight  Action = "tab-move-right"
 	ToggleSidebar Action = "toggle-sidebar"
 	TogglePreview Action = "toggle-preview"
 	Run           Action = "run"
@@ -165,6 +167,8 @@ var Defaults = []Binding{
 	{TabReopen, ScopeGlobal, []string{"ctrl+t"}, "Reopen the closed tab", "Tabs", ""},
 	{TabNext, ScopeGlobal, []string{"}"}, "Next tab", "Tabs", ""},
 	{TabPrev, ScopeGlobal, []string{"{"}, "Previous tab", "Tabs", ""},
+	{TabMoveLeft, ScopeGlobal, []string{"("}, "Move the tab left", "Tabs", ""},
+	{TabMoveRight, ScopeGlobal, []string{")"}, "Move the tab right", "Tabs", ""},
 	{TabJump, ScopeGlobal, []string{"1", "2", "3", "4", "5", "6", "7", "8", "9"}, "Jump to tab", "Tabs", "1 … 9"},
 
 	// ── Selection, clipboard, file operations, undo ───────────────

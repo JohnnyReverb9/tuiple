@@ -116,6 +116,12 @@ func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) 
 	case keys.TabPrev:
 		next, cmd := m.cycleTab(-1)
 		return next, cmd, true
+	case keys.TabMoveLeft:
+		next, cmd := m.moveTab(m.tabIdx - 1)
+		return next, cmd, true
+	case keys.TabMoveRight:
+		next, cmd := m.moveTab(m.tabIdx + 1)
+		return next, cmd, true
 	case keys.TabJump:
 		if len(key) != 1 || key[0] < '1' || key[0] > '9' {
 			return m, nil, true
