@@ -9,3 +9,6 @@
 
 -- Code style and indentation follow the project (see config/style.lua).
 require("config.style").setup()
+
+-- The "accent" colour scheme follows tuiple's accent (see config/accent.lua).
+require("config.accent").setup()

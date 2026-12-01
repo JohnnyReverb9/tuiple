@@ -20,6 +20,8 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	os.Setenv("TUIPLE_CONFIG", filepath.Join(dir, "config.json"))
+	// Never the real iTerm2 profile.
+	os.Setenv("TUIPLE_ITERM_PROFILE", filepath.Join(dir, "iterm-profile.json"))
 	_ = config.Load()
 
 	code := m.Run()

@@ -122,6 +122,7 @@ var NvimLanguages = []NvimLanguage{
 // Choice lists for the Neovim tab, in stepping order.
 var (
 	NvimColorschemes = []string{
+		"accent", "terracotta",
 		"tokyonight-day", "tokyonight-storm", "tokyonight-moon", "tokyonight-night",
 		"catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha",
 		"habamax",
@@ -142,7 +143,7 @@ func NvimDefaults() NvimSettings {
 		langs[l.Key] = true
 	}
 	return NvimSettings{
-		Colorscheme:   "tokyonight-day",
+		Colorscheme:   "accent",
 		LineNumbers:   "absolute",
 		InsertCursor:  "block",
 		Cursorline:    true,

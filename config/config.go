@@ -117,6 +117,13 @@ type UIConfig struct {
 	Preview      bool `json:"preview"`
 	SidebarWidth int  `json:"sidebar_width_percent"`
 	PreviewWidth int  `json:"preview_width_percent"`
+	// Accent is the interface colour: blue, purple, pink, red, orange,
+	// yellow, green, graphite or terracotta. Neovim's "accent" colour
+	// scheme follows it.
+	Accent string `json:"accent"`
+	// TerminalColors writes the accent's colours into the iTerm2 profile
+	// of nvim-ide, so the terminal follows the accent too.
+	TerminalColors bool `json:"terminal_colors"`
 }
 
 // OpenRule routes a set of extensions to a command. The first rule whose
@@ -223,10 +230,12 @@ func Defaults() Config {
 			DirSizes:    true,
 		},
 		UI: UIConfig{
-			Sidebar:      true,
-			Preview:      true,
-			SidebarWidth: 20,
-			PreviewWidth: 30,
+			Sidebar:        true,
+			Preview:        true,
+			SidebarWidth:   20,
+			Accent:         "blue",
+			TerminalColors: true,
+			PreviewWidth:   30,
 		},
 		Git: GitConfig{
 			Enabled:          true,
@@ -399,6 +408,9 @@ func sanitize(c *Config) {
 
 	c.UI.SidebarWidth = clamp(c.UI.SidebarWidth, 10, 40)
 	c.UI.PreviewWidth = clamp(c.UI.PreviewWidth, 15, 60)
+	if c.UI.Accent = strings.ToLower(strings.TrimSpace(c.UI.Accent)); c.UI.Accent == "" {
+		c.UI.Accent = "blue"
+	}
 
 	c.Preview.MaxTextKB = clamp(c.Preview.MaxTextKB, 4, 65536)
 	c.Preview.MaxMediaMB = clamp(c.Preview.MaxMediaMB, 1, 4096)

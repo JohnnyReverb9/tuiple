@@ -10,7 +10,7 @@ local M = {}
 
 M.defaults = {
   -- Look
-  colorscheme = "tokyonight-day",
+  colorscheme = "accent", -- "accent" follows tuiple's accent colour; or any scheme name
   line_numbers = "absolute", -- "absolute" | "relative" | "off"
   insert_cursor = "block", -- "block" | "bar"
   cursorline = true,

@@ -1543,6 +1543,13 @@ func (m Model) modalActive() bool {
 func ApplyGlobalConfig(c config.Config) {
 	keys.SetOverrides(c.Keys.Bindings)
 	icons.SetStyle(c.Files.IconStyle)
+	theme.SetAccent(c.UI.Accent)
+	if theme.CurrentAccent() == "blue" {
+		icons.SetFolderColor(nil) // the icons' own blue, as always
+	} else {
+		accent := theme.AccentBlue
+		icons.SetFolderColor(&accent)
+	}
 	filesystem.SetSortOptions(c.Files.DirsFirst, c.Files.Reverse)
 	filesystem.SetFormatOptions(c.Files.TimeFormat, c.Files.BinaryUnits)
 }
@@ -1564,6 +1571,9 @@ func (m *Model) listCmd(msg tea.Msg) tea.Cmd {
 func (m *Model) applySettings() tea.Cmd {
 	c := config.Get()
 	ApplyGlobalConfig(c)
+	if err := SyncTerminal(c); err != nil {
+		m.statusMsg = "terminal colours: " + err.Error()
+	}
 	m.sidebar.SetTrash(trashShown(), filesystem.TrashDir(), trashCount())
 
 	var cmds []tea.Cmd

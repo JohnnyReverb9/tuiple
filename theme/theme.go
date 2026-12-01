@@ -48,150 +48,144 @@ var (
 	BorderActive   = lipgloss.AdaptiveColor{Light: "#1d4ed8", Dark: "#82aaff"}
 )
 
-// ── Generic text styles ────────────────────────────────────────────────
+// GitUntracked colours a file git does not know about yet — the reddish
+// brown a JetBrains project tree uses for unversioned files.
+var GitUntracked = lipgloss.AdaptiveColor{Light: "#b4532a", Dark: "#ff966c"}
 
+// Styles, built from the palette by build — again whenever the accent
+// changes.
 var (
-	Bold   = lipgloss.NewStyle().Bold(true)
-	Dim    = lipgloss.NewStyle().Foreground(FgDimColor)
-	Muted  = lipgloss.NewStyle().Foreground(FgMutedColor)
-	Normal = lipgloss.NewStyle().Foreground(FgColor)
+	Bold, Dim, Muted, Normal, SidebarSection, SidebarItem, SidebarSelected, SidebarActive, FileName, DirName, ExecName, SymlinkName, HiddenName, FileSize, FileDate, ListCursor, ListHeader, ListHeaderActive, StatusBar, StatusPath, StatusInfo, BreadcrumbNormal, BreadcrumbActive, BreadcrumbSep, PreviewTitle, PreviewName, PreviewContent, PreviewLineNum, PreviewInfo, ErrorMsg, HelpKey, HelpDesc, Separator lipgloss.Style
 )
 
-// ── Sidebar ────────────────────────────────────────────────────────────
+func build() {
+	// ── Generic text styles ────────────────────────────────────────────────
 
-var (
+	Bold = lipgloss.NewStyle().Bold(true)
+	Dim = lipgloss.NewStyle().Foreground(FgDimColor)
+	Muted = lipgloss.NewStyle().Foreground(FgMutedColor)
+	Normal = lipgloss.NewStyle().Foreground(FgColor)
+
+	// ── Sidebar ────────────────────────────────────────────────────────────
+
 	SidebarSection = lipgloss.NewStyle().
-			Foreground(FgMutedColor).
-			Bold(true)
+		Foreground(FgMutedColor).
+		Bold(true)
 
 	SidebarItem = lipgloss.NewStyle().
-			Foreground(FgColor)
+		Foreground(FgColor)
 
 	SidebarSelected = lipgloss.NewStyle().
-			Foreground(AccentBlue).
-			Bold(true)
+		Foreground(AccentBlue).
+		Bold(true)
 
 	SidebarActive = lipgloss.NewStyle().
-			Foreground(BgColor).
-			Background(AccentBlue).
-			Bold(true)
-)
+		Foreground(BgColor).
+		Background(AccentBlue).
+		Bold(true)
 
-// ── File list ──────────────────────────────────────────────────────────
+	// ── File list ──────────────────────────────────────────────────────────
 
-var (
 	FileName = lipgloss.NewStyle().
-			Foreground(FgColor)
+		Foreground(FgColor)
 
 	DirName = lipgloss.NewStyle().
 		Foreground(AccentBlue).
 		Bold(true)
 
 	ExecName = lipgloss.NewStyle().
-			Foreground(AccentGreen).
-			Bold(true)
+		Foreground(AccentGreen).
+		Bold(true)
 
 	SymlinkName = lipgloss.NewStyle().
-			Foreground(AccentCyan)
+		Foreground(AccentCyan)
 
 	HiddenName = lipgloss.NewStyle().
-			Foreground(FgDimColor)
+		Foreground(FgDimColor)
 
 	FileSize = lipgloss.NewStyle().
-			Foreground(FgMutedColor)
+		Foreground(FgMutedColor)
 
 	FileDate = lipgloss.NewStyle().
-			Foreground(FgDimColor)
+		Foreground(FgDimColor)
 
 	ListCursor = lipgloss.NewStyle().
-			Background(BgSelected).
-			Foreground(FgColor).
-			Bold(true)
+		Background(BgSelected).
+		Foreground(FgColor).
+		Bold(true)
 
 	ListHeader = lipgloss.NewStyle().
-			Foreground(FgDimColor).
-			Bold(true)
+		Foreground(FgDimColor).
+		Bold(true)
 
 	// ListHeaderActive marks the column the list is sorted by.
 	ListHeaderActive = lipgloss.NewStyle().
-				Foreground(FgColor).
-				Bold(true)
-)
+		Foreground(FgColor).
+		Bold(true)
 
-// GitUntracked colours a file git does not know about yet — the reddish
-// brown a JetBrains project tree uses for unversioned files.
-var GitUntracked = lipgloss.AdaptiveColor{Light: "#b4532a", Dark: "#ff966c"}
+	// ── Status bar ─────────────────────────────────────────────────────────
 
-// ── Status bar ─────────────────────────────────────────────────────────
-
-var (
 	StatusBar = lipgloss.NewStyle().
-			Foreground(FgDimColor).
-			Background(BgDarkColor)
+		Foreground(FgDimColor).
+		Background(BgDarkColor)
 
 	StatusPath = lipgloss.NewStyle().
-			Foreground(AccentBlue).
-			Bold(true)
+		Foreground(AccentBlue).
+		Bold(true)
 
 	StatusInfo = lipgloss.NewStyle().
-			Foreground(FgMutedColor)
-)
+		Foreground(FgMutedColor)
 
-// ── Breadcrumb ─────────────────────────────────────────────────────────
+	// ── Breadcrumb ─────────────────────────────────────────────────────────
 
-var (
 	BreadcrumbNormal = lipgloss.NewStyle().
-				Foreground(FgMutedColor)
+		Foreground(FgMutedColor)
 
 	BreadcrumbActive = lipgloss.NewStyle().
-				Foreground(AccentBlue).
-				Bold(true)
+		Foreground(AccentBlue).
+		Bold(true)
 
 	BreadcrumbSep = lipgloss.NewStyle().
-			Foreground(FgDimColor)
-)
+		Foreground(FgDimColor)
 
-// ── Preview ────────────────────────────────────────────────────────────
+	// ── Preview ────────────────────────────────────────────────────────────
 
-var (
 	PreviewTitle = lipgloss.NewStyle().
-			Foreground(AccentYellow).
-			Bold(true)
+		Foreground(AccentYellow).
+		Bold(true)
 
 	// PreviewName heads the preview panel: the file's name in the text
 	// colour, so the one loud thing on screen stays the cursor.
 	PreviewName = lipgloss.NewStyle().
-			Foreground(FgColor).
-			Bold(true)
+		Foreground(FgColor).
+		Bold(true)
 
 	PreviewContent = lipgloss.NewStyle().
-			Foreground(FgDimColor)
+		Foreground(FgDimColor)
 
 	PreviewLineNum = lipgloss.NewStyle().
-			Foreground(FgDimColor)
+		Foreground(FgDimColor)
 
 	PreviewInfo = lipgloss.NewStyle().
-			Foreground(FgMutedColor)
+		Foreground(FgMutedColor)
 
 	ErrorMsg = lipgloss.NewStyle().
-			Foreground(AccentRed)
-)
+		Foreground(AccentRed)
 
-// ── Help ───────────────────────────────────────────────────────────────
+	// ── Help ───────────────────────────────────────────────────────────────
 
-var (
 	HelpKey = lipgloss.NewStyle().
 		Foreground(AccentBlue).
 		Bold(true)
 
 	HelpDesc = lipgloss.NewStyle().
-			Foreground(FgDimColor)
-)
+		Foreground(FgDimColor)
 
-// ── Separator ──────────────────────────────────────────────────────────
+	// ── Separator ──────────────────────────────────────────────────────────
 
-var Separator = lipgloss.NewStyle().
-	Foreground(SeparatorColor)
+	Separator = lipgloss.NewStyle().
+		Foreground(SeparatorColor)
+}
 
 // TagColors are Finder's tag colours by its colour index (0 = none).
 var TagColors = []lipgloss.TerminalColor{
@@ -240,7 +234,13 @@ func TagDots[C ~int](colors []C) func(bg func(lipgloss.Style) lipgloss.Style) st
 // after the first coloured word. The background is re-applied after
 // every reset.
 func KeepBackground(text string, bg lipgloss.TerminalColor) string {
-	seq := lipgloss.NewStyle().Background(bg).Render("\x00")
+	return KeepStyle(text, lipgloss.NewStyle().Background(bg))
+}
+
+// KeepStyle is KeepBackground for a whole style: colour, background and
+// weight come back after each styled piece inside text ends.
+func KeepStyle(text string, style lipgloss.Style) string {
+	seq := style.Render("\x00")
 	i := strings.IndexByte(seq, 0)
 	if i <= 0 {
 		return text // no colour output (tests, NO_COLOR)

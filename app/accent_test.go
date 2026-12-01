@@ -1,0 +1,75 @@
+package app
+
+import (
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/JohnnyReverb9/tuiple/config"
+	"github.com/JohnnyReverb9/tuiple/theme"
+)
+
+// The accent is picked on the Layout tab and takes effect at once.
+func TestAccentSetting(t *testing.T) {
+	m := newTestModel(t, project(t))
+	t.Cleanup(func() { theme.SetAccent("blue") })
+	m = press(t, m, ",")
+	if !m.settingsPopup.IsActive() {
+		t.Fatal("settings did not open")
+	}
+	m.settingsPopup.setTab(tabLayout)
+	for i := 0; i < 20 && m.settingsPopup.currentRow().label != "Accent color"; i++ {
+		m.settingsPopup, _ = m.settingsPopup.Update(tea.KeyMsg{Type: tea.KeyDown})
+	}
+	if !strings.Contains(ansi.Strip(m.View()), "● blue") {
+		t.Fatalf("accent row:\n%s", ansi.Strip(m.View()))
+	}
+	// ← from blue wraps to the last accent, terracotta.
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	m = settle(t, next.(Model), cmd)
+	if got := config.Get().UI.Accent; got != "terracotta" {
+		t.Fatalf("saved accent = %q", got)
+	}
+	if theme.CurrentAccent() != "terracotta" || theme.AccentBlue != theme.Accents[len(theme.Accents)-1].Main {
+		t.Fatalf("palette not switched: %s", theme.CurrentAccent())
+	}
+	if !strings.Contains(ansi.Strip(m.View()), "● terracotta") {
+		t.Fatal("row does not show the new accent")
+	}
+}
+
+func TestUnknownAccentFallsBack(t *testing.T) {
+	t.Cleanup(func() { theme.SetAccent("blue") })
+	theme.SetAccent("Terracotta")
+	if theme.CurrentAccent() != "terracotta" {
+		t.Fatal("names are not case-insensitive")
+	}
+	theme.SetAccent("chartreuse")
+	if theme.CurrentAccent() != "blue" || theme.FgColor != theme.Accents[0].Main && theme.AccentBlue != theme.Accents[0].Main {
+		t.Fatal("unknown accent did not fall back to blue")
+	}
+}
+
+// The accent row's dot has a colour of its own; the name after it keeps
+// the row's colour and the cursor bar.
+func TestAccentRowKeepsItsStyleAfterTheDot(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	p := NewSettingsPopup()
+	p.SetSize(110, 30)
+	row := settingRow{kind: settingChoice, label: "Accent color", value: func(config.Config) string { return accentSwatch("terracotta") }}
+	line := p.renderRow(row, config.Get(), true, 100)
+	i := strings.Index(line, "terracotta")
+	if i < 0 {
+		t.Fatalf("no name in %q", line)
+	}
+	before := line[:i]
+	last := before[strings.LastIndex(before, "\x1b["):]
+	if !strings.Contains(last, "48;") || !strings.Contains(last, "38;") {
+		t.Fatalf("name drawn with %q — row colour or background lost", last)
+	}
+}

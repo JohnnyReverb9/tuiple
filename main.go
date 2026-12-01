@@ -46,6 +46,7 @@ func main() {
 	// that cache them; push the freshly loaded settings in before the
 	// first directory is read.
 	app.ApplyGlobalConfig(config.Get())
+	_ = app.SyncTerminal(config.Get()) // the terminal follows the accent
 
 	opts, err := parseArgs(os.Args[1:])
 	if err != nil {

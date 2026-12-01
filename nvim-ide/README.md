@@ -69,6 +69,19 @@ The rules live in `nvim/lua/config/style.lua`.
 > In that profile Cmd+D / Cmd+F / Cmd+R / Cmd+O / Cmd+[ ] no longer do their iTerm thing
 > (split, find and so on) — they go to Neovim. Cmd+C/V/T/W/N and Cmd+digits are untouched.
 
+**Terracotta terminal.** tuiple does this by itself when its accent changes
+("Terminal follows accent" on its Layout tab). Without tuiple, or with that
+off, give the terminal the paper background of the terracotta scheme by hand:
+
+```bash
+python3 iterm/colors.py terracotta   # python3 iterm/colors.py off to undo
+```
+
+It writes the colours into the "nvim IDE" profile (iTerm2 forgets changes made
+to a dynamic profile in its settings window) for light mode, and open windows
+repaint at once; a reinstall keeps them. For another profile, import
+`iterm/Terracotta.itermcolors` under Profiles → Colors → Color Presets.
+
 ## Settings
 
 Look, editing, completion and languages are read from
@@ -87,6 +100,15 @@ when tuiple's editor is `nvim` with this config. Every key is optional;
   "languages": { "php": false }
 }
 ```
+
+The default colour scheme, `accent`, follows tuiple's accent colour (its
+`ui.accent`): **terracotta** is a scheme of its own (`nvim/colors/terracotta.lua`,
+ported from the Sublime Text Terracotta scheme — clay keywords, ochre strings,
+plum constants, slate functions, umber types on warm paper); every other accent
+is tokyonight with the accent as its blue, selection and current line, and
+blue is tokyonight-day unchanged. Changing the accent in tuiple repaints a
+running Neovim when its window gets the focus back. `terracotta` can also be
+picked directly as the scheme.
 
 Switching a language off drops its LazyVim extra (server, formatter,
 linter, debugger); switching it on installs them on the next start.
@@ -159,3 +181,4 @@ Everything else is stock LazyVim: `Space` opens the which-key menu
 - `nvim/lua/config/options.lua` — options, most of them from the settings
 - `nvim/.markdownlint.yaml` — Markdown lint rules (line-length warnings off)
 - `iterm/keys.tsv` — which keys iTerm2 sends to Neovim; rerun `install.sh` after editing it
+- `iterm/colors.py`, `iterm/Terracotta.itermcolors` — the Terracotta terminal colours

@@ -118,6 +118,17 @@ disk and Trash icons in the sidebar, icons in the tabs of every window. Set
 `files.icon_style` to `simple` for plain symbols if your terminal font has no
 Nerd Font glyphs.
 
+The accent colour is a setting too (`,` → Layout → Accent color), with the
+macOS choices — blue, purple, pink, red, orange, yellow, green, graphite — and
+terracotta, a warm clay-on-paper palette that also warms the greys. It colours
+folders, the current path, the cursor bar, frames and tabs and applies at once;
+Neovim's `accent` colour scheme follows it (terracotta there is a full scheme,
+ported from the Sublime Text one), and so does the terminal: with nvim-ide's
+iTerm2 profile installed, tuiple writes the accent's colours into it — the
+paper background for terracotta, the cursor and selection for the others, the
+profile's own for blue — and open windows repaint at once ("Terminal follows
+accent", on by default).
+
 Finder tags show as coloured dots after a name and in the preview; `#` sets
 them on the marked files (a digit or a click toggles one), written straight
 into the file so Finder and Spotlight see them. A disk plugged in appears in
@@ -375,6 +386,8 @@ Layout and git
 | `ui.preview` | `true` `false` | The preview panel on the right |
 | `ui.sidebar_width_percent` | 10–40 | Share of the terminal it takes |
 | `ui.preview_width_percent` | 15–60 | Same for the preview |
+| `ui.accent` | `blue` `purple` `pink` `red` `orange` `yellow` `green` `graphite` `terracotta` | Interface accent colour; Neovim's `accent` scheme follows it |
+| `ui.terminal_colors` | `true` `false` | The iTerm2 "nvim IDE" profile follows the accent too: terracotta's whole palette, the other accents' cursor and selection |
 | `git.enabled` | `true` `false` | Status markers, branch, `Ctrl+G`, `b`. Off means no background git calls at all |
 | `git.poll_seconds` | 1–60 | How often `git status` is re-checked — raise it in huge repositories |
 | `git.auto_fetch_minutes` | 0–120 | Fetch the open repository's remotes in the background this often (`0` = off); skipped while you are away, while a push or pull runs, or when anything fetched it recently |

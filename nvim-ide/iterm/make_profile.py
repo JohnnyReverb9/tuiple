@@ -49,18 +49,21 @@ def main(keys_path, profile_path, zsh_path):
     for key, seq, _, desc in rows:
         keymap[key] = {"Action": ACTION_ESCAPE_SEQUENCE, "Text": seq}
 
-    profile = {
-        "Profiles": [
-            {
-                "Name": NAME,
-                "Guid": GUID,
-                "Dynamic Profile Parent Name": parent.get("Name", "Default"),
-                "Keyboard Map": keymap,
-                "Option Key Sends": 2,  # left Option = Meta (Esc+)
-                "Right Option Key Sends": parent.get("Right Option Key Sends", 0),
-            }
-        ]
+    entry = {
+        "Name": NAME,
+        "Guid": GUID,
+        "Dynamic Profile Parent Name": parent.get("Name", "Default"),
+        "Keyboard Map": keymap,
+        "Option Key Sends": 2,  # left Option = Meta (Esc+)
+        "Right Option Key Sends": parent.get("Right Option Key Sends", 0),
     }
+    # Colours set with colors.py survive a reinstall.
+    try:
+        old = json.loads(Path(profile_path).read_text())["Profiles"][0]
+        entry.update({k: v for k, v in old.items() if "Color" in k})
+    except (OSError, ValueError, KeyError, IndexError):
+        pass
+    profile = {"Profiles": [entry]}
     Path(profile_path).parent.mkdir(parents=True, exist_ok=True)
     Path(profile_path).write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n")
 

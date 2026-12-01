@@ -63,7 +63,7 @@ func (h SettingsPopup) nvimRows() []settingRow {
 
 	rows := []settingRow{{kind: settingInfo, label: "Look"}}
 	rows = append(rows,
-		choice("Color scheme", "tokyonight and catppuccin in all their variants, or Vim's habamax",
+		choice("Color scheme", "accent follows tuiple's accent colour (Layout tab); terracotta, tokyonight, catppuccin, habamax",
 			config.NvimColorschemes, func(s *config.NvimSettings) *string { return &s.Colorscheme }),
 		choice("Line numbers", "absolute like the IDE gutter, relative for vim jumps (5j), or none",
 			config.NvimLineNumbers, func(s *config.NvimSettings) *string { return &s.LineNumbers }),

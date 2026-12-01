@@ -466,6 +466,23 @@ func (h SettingsPopup) rows() []settingRow {
 				reset: func(c *config.Config) { c.UI.PreviewWidth = def.UI.PreviewWidth },
 				muted: !c.UI.Preview,
 			},
+			{
+				kind:  settingChoice,
+				label: "Accent color",
+				desc:  "folders, the cursor bar, frames and tabs — and Neovim with its \"accent\" color scheme",
+				value: func(c config.Config) string { return accentSwatch(c.UI.Accent) },
+				step:  func(c *config.Config, dir int) { c.UI.Accent = cycle(c.UI.Accent, theme.AccentNames(), dir) },
+				reset: func(c *config.Config) { c.UI.Accent = def.UI.Accent },
+			},
+			{
+				kind:  settingToggle,
+				label: "Terminal follows accent",
+				desc:  terminalColorsDesc(),
+				value: func(c config.Config) string { return onOff(c.UI.TerminalColors) },
+				step:  func(c *config.Config, _ int) { c.UI.TerminalColors = !c.UI.TerminalColors },
+				reset: func(c *config.Config) { c.UI.TerminalColors = def.UI.TerminalColors },
+				muted: !itermProfileExists(),
+			},
 			{kind: settingInfo, label: "", desc: ""},
 			{kind: settingInfo, label: "Tab skips panels that are switched off."},
 		}
@@ -943,9 +960,11 @@ func (h SettingsPopup) renderRow(r settingRow, c config.Config, cursor bool, w i
 	if valueW < 8 {
 		valueW = 8
 	}
-	value := applyBg(lipgloss.NewStyle().Foreground(h.valueColor(r)).Bold(true).
-		Width(valueW).MaxWidth(valueW)).
-		Render(truncateName(h.renderValue(r, c), valueW))
+	valueStyle := applyBg(lipgloss.NewStyle().Foreground(h.valueColor(r)).Bold(true))
+	// A value with a coloured piece of its own (the accent's dot) keeps the
+	// row's colour and background after it.
+	value := valueStyle.Width(valueW).MaxWidth(valueW).
+		Render(theme.KeepStyle(truncateName(h.renderValue(r, c), valueW), valueStyle))
 
 	line := prefix + label + applyBg(lipgloss.NewStyle()).Render(strings.Repeat(" ", gap)) + value
 	return clampRowWidth(line, w, cursor)
@@ -1129,4 +1148,14 @@ func (h SettingsPopup) styleRowSelected() bool {
 		return true
 	}
 	return false
+}
+
+// accentSwatch shows an accent by name with a dot in its colour.
+func accentSwatch(name string) string {
+	for _, a := range theme.Accents {
+		if a.Name == name {
+			return lipgloss.NewStyle().Foreground(a.Main).Render("●") + " " + name
+		}
+	}
+	return name
 }

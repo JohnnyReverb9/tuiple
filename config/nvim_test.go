@@ -12,7 +12,7 @@ func TestNvimSettingsDefaultsAndPartialFile(t *testing.T) {
 	t.Setenv("NVIM_IDE_SETTINGS", path)
 
 	s, err := LoadNvim()
-	if err != nil || s.Colorscheme != "tokyonight-day" || s.TabWidth != 4 || !s.Languages["go"] {
+	if err != nil || s.Colorscheme != "accent" || s.TabWidth != 4 || !s.Languages["go"] {
 		t.Fatalf("defaults = %+v, %v", s, err)
 	}
 

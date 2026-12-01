@@ -64,7 +64,7 @@ func TestNeovimTabChangesSettingsFile(t *testing.T) {
 	// First row is the colour scheme: → steps it.
 	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRight})
 	s, _ := config.LoadNvim()
-	if s.Colorscheme != "tokyonight-storm" {
+	if s.Colorscheme != "terracotta" {
 		t.Fatalf("colorscheme = %q, status %q", s.Colorscheme, p.status)
 	}
 	if _, err := os.Stat(path); err != nil {
