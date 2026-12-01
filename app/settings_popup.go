@@ -151,10 +151,14 @@ func (h SettingsPopup) IsActive() bool         { return h.active }
 // layout translation stays out of the way.
 func (h SettingsPopup) AcceptsText() bool { return h.active && h.editing }
 
-// Start opens the popup on the first tab.
+// Start opens the popup on the tab it was closed on, like the System
+// window — the first one when that tab is gone (Neovim or Project, which
+// depend on the editor and the folder).
 func (h *SettingsPopup) Start() {
 	h.active = true
-	h.tab = tabDelete
+	if int(h.tab) >= len(h.tabTitles()) {
+		h.tab = tabDelete
+	}
 	h.cursor = 0
 	h.editing = false
 	h.confirmReset = false

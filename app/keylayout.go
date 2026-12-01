@@ -101,5 +101,6 @@ func (m Model) acceptsText() bool {
 		m.gitOverlay.AcceptsText() ||
 		m.branchesPopup.AcceptsText() ||
 		m.historyPopup.AcceptsText() ||
-		m.settingsPopup.AcceptsText()
+		m.settingsPopup.AcceptsText() ||
+		(m.showHelp && m.helpTyping)
 }

@@ -121,7 +121,8 @@ Nerd Font glyphs.
 The accent colour is a setting too (`,` → Layout → Accent color), with the
 macOS choices — blue, purple, pink, red, orange, yellow, green, graphite — and
 terracotta, a warm clay-on-paper palette that also warms the greys. It colours
-folders, the current path, the cursor bar, frames and tabs and applies at once;
+folders, the current path, the cursor bar, frames, the tab strip and the status
+bar and applies at once;
 Neovim's `accent` colour scheme follows it (terracotta there is a full scheme,
 ported from the Sublime Text one), and so does the terminal: with nvim-ide's
 iTerm2 profile installed, tuiple writes the accent's colours into it — the
@@ -250,7 +251,7 @@ Search, view, system
 | `#` | Finder tags of the marked files |
 | `P` / `X` | In the Trash: put back / empty it |
 | `Ctrl+K` | Spotlight: apps, files anywhere, actions, sums |
-| `?` | Help |
+| `?` | Every shortcut; `/` searches all its tabs at once, ↑ ↓ scroll |
 | `q` | Quit |
 
 Git

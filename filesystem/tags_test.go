@@ -46,3 +46,38 @@ func TestStringArrayPlistLongNames(t *testing.T) {
 		t.Fatalf("round trip = %v, %v", got, err)
 	}
 }
+
+// Finder writes a tag's colour as a number in the order of its old
+// labels: "Orange\n1", "Red\n2" … "Gray\n7". Its own colour tags are also
+// known by name, which repairs those tuiple once wrote with the wrong
+// numbers ("Red\n6").
+func TestTagColourNumbers(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Finder tags are a macOS attribute")
+	}
+	p := filepath.Join(t.TempDir(), "f.txt")
+	os.WriteFile(p, []byte("x"), 0o644)
+	raw := func(items ...string) {
+		t.Helper()
+		if err := setTagsAttr(p, encodeStringArray(items)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw("Orange\n1", "Проект\n4", "Red\n6", "Оранжевый\n1", "Неизвестный\n7")
+	got := ReadTags(p)
+	want := []TagColor{TagOrange, TagBlue, TagRed, TagOrange, TagGray}
+	for i, w := range want {
+		if got[i].Color != w {
+			t.Errorf("%q: colour %d, want %d", got[i].Name, got[i].Color, w)
+		}
+	}
+
+	// What tuiple writes is what Finder writes.
+	if err := WriteTags(p, []Tag{{"Red", TagRed}, {"Green", TagGreen}}); err != nil {
+		t.Fatal(err)
+	}
+	names, err := parseStringArray(readTagsAttr(t, p))
+	if err != nil || len(names) != 2 || names[0] != "Red\n2" || names[1] != "Green\n6" {
+		t.Fatalf("written %q, %v", names, err)
+	}
+}

@@ -319,7 +319,9 @@ func (m Model) renderPrompt() string {
 	case DialogGoToPath:
 		title = "Go to"
 	}
-	return finish(label(title, theme.AccentBlue), bar.Render(m.textInput.View()),
+	// The input draws its own pieces (prompt, cursor, placeholder), each
+	// ending in a reset that would cut the bar's background short.
+	return finish(label(title, theme.AccentBlue), bar.Render(theme.KeepBackground(m.textInput.View(), theme.BgDarkColor)),
 		bar.Foreground(theme.FgDimColor).Render("  Enter confirm  ·  Esc cancel "))
 }
 

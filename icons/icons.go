@@ -3,7 +3,11 @@
 // font with files.icon_style set to "simple".
 package icons
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+)
 
 // Icon pairs a display symbol with a terminal color.
 type Icon struct {
@@ -139,8 +143,9 @@ var nameMap = map[string]Icon{
 	"flake.lock":          FileLock,
 }
 
-// folderColor, when set, takes the place of blue on folders — the
-// interface's accent colour, so folder names and their icons match.
+// folderColor, when set, takes the place of blue on folders and on the
+// project's documents (README, Markdown) — the interface's accent colour,
+// so they match the folder names. Language icons keep their own colours.
 var folderColor *lipgloss.AdaptiveColor
 
 // SetFolderColor paints folder icons c; nil keeps their own blue.
@@ -149,7 +154,7 @@ func SetFolderColor(c *lipgloss.AdaptiveColor) { folderColor = c }
 // GetIcon returns the appropriate icon for a file entry.
 func GetIcon(name, ext string, isDir, isExec, isSymlink bool) Icon {
 	icon := getIcon(name, ext, isDir, isExec, isSymlink)
-	if isDir && folderColor != nil && icon.Color == blue {
+	if folderColor != nil && icon.Color == blue && (isDir || isDocument(name, ext)) {
 		icon.Color = *folderColor
 	}
 	return icon
@@ -175,4 +180,14 @@ func getIcon(name, ext string, isDir, isExec, isSymlink bool) Icon {
 		return FileExec
 	}
 	return FileDefault
+}
+
+// isDocument reports whether a file is one of the project's documents,
+// drawn in the accent colour like the folders.
+func isDocument(name, ext string) bool {
+	switch ext {
+	case ".md", ".markdown", ".mdx", ".rst":
+		return true
+	}
+	return strings.HasPrefix(strings.ToUpper(name), "README")
 }

@@ -22,8 +22,11 @@ type Accent struct {
 	Main, Frame lipgloss.AdaptiveColor
 	// Selected is the cursor bar; Highlight the same row out of focus.
 	Selected, Highlight lipgloss.AdaptiveColor
-	// Warm greys, for Terracotta: text, dim and muted text, frames.
-	Fg, FgDim, FgMuted, Border *lipgloss.AdaptiveColor
+	// Band is the strip behind the tabs: a faint tint of the accent.
+	Band lipgloss.AdaptiveColor
+	// Warm greys, for Terracotta: text, dim and muted text, frames, the
+	// status and footer bars, and the panels dimmed behind a popup.
+	Fg, FgDim, FgMuted, Border, BgDark, Backdrop *lipgloss.AdaptiveColor
 }
 
 func ac(light, dark string) lipgloss.AdaptiveColor {
@@ -35,25 +38,26 @@ func acp(light, dark string) *lipgloss.AdaptiveColor { c := ac(light, dark); ret
 // Accents lists the choices in display order; the first is the default.
 var Accents = []Accent{
 	{Name: "blue", Main: ac("#1d4ed8", "#82aaff"), Frame: ac("#0891b2", "#86e1fc"),
-		Selected: ac("#dbeafe", "#2d3f76"), Highlight: ac("#eef2f7", "#2a2e48")},
+		Selected: ac("#dbeafe", "#2d3f76"), Highlight: ac("#eef2f7", "#2a2e48"), Band: ac("#e9ecf1", "#1b1d2b")},
 	{Name: "purple", Main: ac("#7e22ce", "#c099ff"), Frame: ac("#7e22ce", "#c099ff"),
-		Selected: ac("#f3e8ff", "#3f2d66"), Highlight: ac("#f7f2fb", "#2e2a45")},
+		Selected: ac("#f3e8ff", "#3f2d66"), Highlight: ac("#f7f2fb", "#2e2a45"), Band: ac("#efe9f5", "#211c2e")},
 	{Name: "pink", Main: ac("#be185d", "#f9a8d4"), Frame: ac("#be185d", "#f9a8d4"),
-		Selected: ac("#fce7f3", "#5b2a45"), Highlight: ac("#fbf1f6", "#3a2a35")},
+		Selected: ac("#fce7f3", "#5b2a45"), Highlight: ac("#fbf1f6", "#3a2a35"), Band: ac("#f6e9ef", "#2a1c24")},
 	{Name: "red", Main: ac("#b91c1c", "#ff8a8a"), Frame: ac("#b91c1c", "#ff8a8a"),
-		Selected: ac("#fee2e2", "#5c2a2e"), Highlight: ac("#fbf1f1", "#3a2a2c")},
+		Selected: ac("#fee2e2", "#5c2a2e"), Highlight: ac("#fbf1f1", "#3a2a2c"), Band: ac("#f5e9e9", "#2a1c1d")},
 	{Name: "orange", Main: ac("#c2410c", "#ffa66c"), Frame: ac("#c2410c", "#ffa66c"),
-		Selected: ac("#ffedd5", "#5a3520"), Highlight: ac("#fbf3ec", "#3a2e26")},
+		Selected: ac("#ffedd5", "#5a3520"), Highlight: ac("#fbf3ec", "#3a2e26"), Band: ac("#f5ede6", "#2a2119")},
 	{Name: "yellow", Main: ac("#a16207", "#ffd27a"), Frame: ac("#a16207", "#ffd27a"),
-		Selected: ac("#fef3c7", "#54451f"), Highlight: ac("#fbf7ea", "#38331f")},
+		Selected: ac("#fef3c7", "#54451f"), Highlight: ac("#fbf7ea", "#38331f"), Band: ac("#f5f0e2", "#28241a")},
 	{Name: "green", Main: ac("#15803d", "#86efac"), Frame: ac("#15803d", "#86efac"),
-		Selected: ac("#dcfce7", "#24493a"), Highlight: ac("#f1f8f3", "#26352d")},
+		Selected: ac("#dcfce7", "#24493a"), Highlight: ac("#f1f8f3", "#26352d"), Band: ac("#e7f1ea", "#1a261f")},
 	{Name: "graphite", Main: ac("#4b5563", "#c0c4cc"), Frame: ac("#4b5563", "#c0c4cc"),
-		Selected: ac("#e5e7eb", "#3a3d48"), Highlight: ac("#f3f4f6", "#2c2e36")},
+		Selected: ac("#e5e7eb", "#3a3d48"), Highlight: ac("#f3f4f6", "#2c2e36"), Band: ac("#eceef1", "#1f2024")},
 	{Name: "terracotta", Main: ac("#A4532F", "#E08A62"), Frame: ac("#A4532F", "#E08A62"),
-		Selected: ac("#E6D3C8", "#5A3426"), Highlight: ac("#ECE8E0", "#3A2C25"),
+		Selected: ac("#E6D3C8", "#5A3426"), Highlight: ac("#ECE8E0", "#3A2C25"), Band: ac("#E9E4DB", "#2A221D"),
 		Fg: acp("#1E1B17", "#E8E1D6"), FgDim: acp("#5C5248", "#B5AA9C"),
-		FgMuted: acp("#8E8578", "#8E8578"), Border: acp("#C9C2B6", "#4A4038")},
+		FgMuted: acp("#8E8578", "#8E8578"), Border: acp("#C9C2B6", "#4A4038"),
+		BgDark: acp("#EFECE6", "#24201C"), Backdrop: acp("#CFC6BA", "#4A4038")},
 }
 
 // AccentNames lists the accents' names, for the settings.
@@ -67,10 +71,12 @@ func AccentNames() []string {
 
 // The greys the accents start from (Terracotta replaces them).
 var (
-	baseFg      = FgColor
-	baseFgDim   = FgDimColor
-	baseFgMuted = FgMutedColor
-	baseBorder  = SeparatorColor
+	baseFg       = FgColor
+	baseFgDim    = FgDimColor
+	baseFgMuted  = FgMutedColor
+	baseBorder   = SeparatorColor
+	baseBgDark   = BgDarkColor
+	baseBackdrop = BackdropColor
 )
 
 var current = Accents[0].Name
@@ -89,7 +95,7 @@ func SetAccent(name string) {
 	}
 	current = a.Name
 	AccentBlue, AccentCyan, BorderActive = a.Main, a.Frame, a.Main
-	BgSelected, BgHighlight = a.Selected, a.Highlight
+	BgSelected, BgHighlight, TabBarBg = a.Selected, a.Highlight, a.Band
 	pick := func(c *lipgloss.AdaptiveColor, base lipgloss.AdaptiveColor) lipgloss.AdaptiveColor {
 		if c != nil {
 			return *c
@@ -101,6 +107,8 @@ func SetAccent(name string) {
 	FgMutedColor = pick(a.FgMuted, baseFgMuted)
 	SeparatorColor = pick(a.Border, baseBorder)
 	BorderColor = SeparatorColor
+	BgDarkColor = pick(a.BgDark, baseBgDark)
+	BackdropColor = pick(a.Backdrop, baseBackdrop)
 	build()
 }
 

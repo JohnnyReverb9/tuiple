@@ -187,16 +187,17 @@ func build() {
 		Foreground(SeparatorColor)
 }
 
-// TagColors are Finder's tag colours by its colour index (0 = none).
+// TagColors are Finder's tag colours by its colour number (0 = none),
+// filesystem.TagOrange … TagGray.
 var TagColors = []lipgloss.TerminalColor{
 	lipgloss.NoColor{},
-	lipgloss.AdaptiveColor{Light: "#8e8e93", Dark: "#a1a1a6"}, // gray
-	lipgloss.AdaptiveColor{Light: "#28a745", Dark: "#34c759"}, // green
-	lipgloss.AdaptiveColor{Light: "#8e44ad", Dark: "#bf5af2"}, // purple
-	lipgloss.AdaptiveColor{Light: "#0a84ff", Dark: "#409cff"}, // blue
-	lipgloss.AdaptiveColor{Light: "#d4a000", Dark: "#ffd60a"}, // yellow
-	lipgloss.AdaptiveColor{Light: "#e5383b", Dark: "#ff453a"}, // red
-	lipgloss.AdaptiveColor{Light: "#f08c00", Dark: "#ff9f0a"}, // orange
+	lipgloss.AdaptiveColor{Light: "#f08c00", Dark: "#ff9f0a"}, // 1 orange
+	lipgloss.AdaptiveColor{Light: "#e5383b", Dark: "#ff453a"}, // 2 red
+	lipgloss.AdaptiveColor{Light: "#d4a000", Dark: "#ffd60a"}, // 3 yellow
+	lipgloss.AdaptiveColor{Light: "#0a84ff", Dark: "#409cff"}, // 4 blue
+	lipgloss.AdaptiveColor{Light: "#8e44ad", Dark: "#bf5af2"}, // 5 purple
+	lipgloss.AdaptiveColor{Light: "#28a745", Dark: "#34c759"}, // 6 green
+	lipgloss.AdaptiveColor{Light: "#8e8e93", Dark: "#a1a1a6"}, // 7 gray
 }
 
 // TagDots returns a renderer for a file's tag dots: " ●●" in the tags'

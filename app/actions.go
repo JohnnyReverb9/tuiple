@@ -66,6 +66,7 @@ func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) 
 
 	case keys.Help:
 		m.showHelp = !m.showHelp
+		m.helpQuery, m.helpTyping = "", false
 		return m, nil, true
 
 	case keys.GoToPath:

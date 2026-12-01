@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/JohnnyReverb9/tuiple/config"
@@ -113,9 +114,12 @@ func TestClicksReachEveryWindow(t *testing.T) {
 	}
 	m = press(t, m, "esc")
 
-	// Help: the Git tab (row 2 of the screen, no box around it).
+	// Help: the Git tab, on row 2 under the frame and the title band;
+	// tab labels carry icons, so positions are measured in cells.
 	m = press(t, m, "?")
-	next, cmd := m.Update(tea.MouseMsg{X: 1 + len(" Navigate ·") + len(" Files ·") + 2, Y: 2,
+	tabs := helpTabs()
+	x := 2 + lipgloss.Width(" "+helpTabLabel(tabs[0])+" ") + 1 + lipgloss.Width(" "+helpTabLabel(tabs[1])+" ") + 1 + 2
+	next, cmd := m.Update(tea.MouseMsg{X: x, Y: 2,
 		Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 	m = settle(t, next.(Model), cmd)
 	if m.helpTabIdx != 2 {

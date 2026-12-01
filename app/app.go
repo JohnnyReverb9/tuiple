@@ -242,6 +242,11 @@ type Model struct {
 
 	showHelp   bool
 	helpTabIdx int // 0 = Navigate, 1 = Files, 2 = Git
+	// helpQuery searches every tab of the help screen; helpTyping is set
+	// while it is being typed.
+	helpQuery  string
+	helpTyping bool
+	helpScroll int // first line of the help shown, when it is taller than the window
 	ready      bool
 
 	// cyrillicActive remembers whether the last letter typed came from a
@@ -778,16 +783,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// ── Mouse ──────────────────────────────────────────────────────
 	case tea.MouseMsg:
 		if m.showHelp {
-			// Row 2 is the tab bar: " Navigate · Files · Git".
+			// Row 2 is the tab bar, under the frame's top and the title.
 			if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && msg.Y == 2 {
-				pos := 1
-				for i, t := range []string{"Navigate", "Files", "Git"} {
-					if w := len(t) + 2; msg.X >= pos && msg.X < pos+w {
-						m.helpTabIdx = i
-						break
-					} else {
-						pos += w + 1
-					}
+				if i, ok := helpTabAt(msg.X); ok {
+					m.helpTabIdx, m.helpQuery, m.helpTyping = i, "", false
 				}
 			}
 			return m, nil
@@ -815,17 +814,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		// Help screen swallows all keys while visible.
 		if m.showHelp {
-			switch msg.String() {
-			case "?", "esc", "q":
-				m.showHelp = false
-			case "tab", "right", "l":
-				m.helpTabIdx = (m.helpTabIdx + 1) % helpTabCount
-			case "shift+tab", "left", "h":
-				m.helpTabIdx = (m.helpTabIdx + helpTabCount - 1) % helpTabCount
-			case "1", "2", "3":
-				m.helpTabIdx = int(msg.String()[0] - '1')
-			}
-			return m, nil
+			return m.helpKey(msg)
 		}
 
 		if m.filelist.IsFiltering() {
@@ -2012,186 +2001,6 @@ func (m Model) renderVSep(h int) string {
 }
 
 // ── Help screen ────────────────────────────────────────────────────────
-
-// helpTabCount is the number of tabs on the help screen.
-const helpTabCount = 3
-
-func (m Model) renderHelp() string {
-	type helpItem struct{ key, desc string }
-	type helpCat struct {
-		title string
-		items []helpItem
-	}
-
-	// ── Tab 0: System — generated from the keymap ────────────────────
-	//
-	// Nothing here is written down twice: change a binding in package
-	// keys (or override it in config.json) and this screen follows.
-	fromKeymap := func(categories ...string) []helpCat {
-		var out []helpCat
-		for _, name := range categories {
-			cat := helpCat{title: name}
-			for _, b := range keys.InCategory(name) {
-				cat.items = append(cat.items, helpItem{b.Display(), b.Desc})
-			}
-			if len(cat.items) > 0 {
-				out = append(out, cat)
-			}
-		}
-		return out
-	}
-
-	navLeft := fromKeymap("Navigation", "Tabs")
-	navRight := fromKeymap("Search & Bookmarks", "System & Options", "Audio Player")
-	filesLeft := fromKeymap("Selection & Clipboard", "Undo & History")
-	filesRight := fromKeymap("File Operations")
-
-	// ── Tab 1: Git ───────────────────────────────────────────────────
-	//
-	// The popups own their keys — inside them a letter means whatever
-	// that popup is showing — so those stay written out here. Only the
-	// bindings that reach git from the file list come from the keymap.
-	gitLeft := fromKeymap("Git")
-	gitLeft = append(gitLeft,
-		helpCat{"Git panel  (Ctrl+G)", []helpItem{
-			{"Tab / Shift+Tab", "Switch tab (Commit / Log / Stashes)"},
-			{"1 / 2 / 3", "Jump to tab directly"},
-			{"Esc", "Close panel"},
-		}},
-		helpCat{"Branches popup  (b)", []helpItem{
-			{"Tab / 1 2 3", "Branches / Remotes / Tags"},
-			{"Enter / l", "Checkout (smart if changes block)"},
-			{"Enter / Space", "Fold / unfold a feature/ folder"},
-			{"c", "Compare with current branch"},
-			{"n / N", "New branch from HEAD / selected"},
-			{"r / d / D", "Rename / Delete safe / Force-delete"},
-			{"m / R", "Merge into current / Rebase onto"},
-			{"t", "Track remote branch / untrack local"},
-			{"P / p / U", "Push / Pull (fetches all first) / Pull with rebase"},
-			{"F", "Fetch all remotes"},
-			{"C / A", "Continue / Abort merge or rebase"},
-			{"/  ·  Ctrl+R", "Filter  ·  Reload"},
-			{"i", "git init (outside a repository)"},
-		}},
-	)
-
-	gitRight := []helpCat{
-		{"Commit tab", []helpItem{
-			{"↑ ↓  /  k j", "Navigate changed files"},
-			{"Space", "Toggle stage for file"},
-			{"a / A", "Stage file / Stage all"},
-			{"R", "Unstage file"},
-			{"D", "Discard working-tree changes (y/n)"},
-			{"I", "Add file to .gitignore"},
-			{"H / L", "File history / Blame popup"},
-			{"i", "Focus commit message (Esc to leave)"},
-			{"s  ·  Ctrl+S", "Stash  ·  Commit"},
-			{"Ctrl+A", "Amend the last commit (on / off)"},
-		}},
-		{"Log tab  (branch graph)", []helpItem{
-			{"a", "All branches ↔ current branch only"},
-			{"d", "Hide / show the details pane"},
-			{"Enter", "Actions: checkout, merge, rebase…"},
-			{"g / G", "Newest / oldest commit"},
-			{"/", "Filter by subject / author / SHA"},
-			{"r", "Reset HEAD here (soft/mixed/hard)"},
-			{"c / v", "Cherry-pick / Revert"},
-			{"b", "Create branch from commit"},
-			{"Ctrl+R", "Reload log"},
-		}},
-		{"Branches popup: Remotes / Tags", []helpItem{
-			{"a / e / r / d", "Add / Edit URL / Rename / Remove remote"},
-			{"f / o / Enter", "Fetch / Open in browser / Its branches"},
-			{"n / d / P", "New tag at HEAD / Delete / Push tag"},
-		}},
-		{"Stashes tab", []helpItem{
-			{"a / p / D", "Apply / Pop / Drop"},
-			{"r", "Reload"},
-		}},
-		{"Diff / detail scrolling", []helpItem{
-			{"Ctrl+D / PgDn", "Half-page down"},
-			{"Ctrl+U / PgUp", "Half-page up"},
-			{"Home / End", "Top / Bottom"},
-		}},
-	}
-
-	renderCol := func(cats []helpCat, keyW int) []string {
-		var out []string
-		for _, c := range cats {
-			out = append(out, theme.ListHeader.Render("  "+c.title))
-			for _, it := range c.items {
-				key := theme.HelpKey.Width(keyW).Render("    " + it.key)
-				desc := theme.HelpDesc.Render(it.desc)
-				out = append(out, key+" "+desc)
-			}
-			out = append(out, "")
-		}
-		return out
-	}
-
-	var leftCats, rightCats []helpCat
-	switch m.helpTabIdx {
-	case 0:
-		leftCats, rightCats = navLeft, navRight
-	case 1:
-		leftCats, rightCats = filesLeft, filesRight
-	default:
-		leftCats, rightCats = gitLeft, gitRight
-	}
-
-	leftLines := renderCol(leftCats, 22)
-	rightLines := renderCol(rightCats, 22)
-	for len(leftLines) < len(rightLines) {
-		leftLines = append(leftLines, "")
-	}
-	for len(rightLines) < len(leftLines) {
-		rightLines = append(rightLines, "")
-	}
-
-	// The left column is as wide as its longest line, so a description
-	// never wraps under the key column.
-	leftColW := 58
-	for _, l := range leftLines {
-		leftColW = max(leftColW, lipgloss.Width(l)+3)
-	}
-	leftCol := lipgloss.NewStyle().Width(leftColW).Render(strings.Join(leftLines, "\n"))
-	rightCol := strings.Join(rightLines, "\n")
-	cols := lipgloss.JoinHorizontal(lipgloss.Top, leftCol, rightCol)
-
-	// Tab bar (same style as the git overlay)
-	tabTitles := []string{"Navigate", "Files", "Git"}
-	activeStyle := lipgloss.NewStyle().Foreground(theme.AccentGreen).Bold(true).Underline(true)
-	inactiveStyle := lipgloss.NewStyle().Foreground(theme.FgDimColor)
-	dimDot := theme.Dim.Render("·")
-	var tabParts []string
-	for i, t := range tabTitles {
-		label := " " + t + " "
-		if i == m.helpTabIdx {
-			tabParts = append(tabParts, activeStyle.Render(label))
-		} else {
-			tabParts = append(tabParts, inactiveStyle.Render(label))
-		}
-	}
-	tabBar := " " + strings.Join(tabParts, dimDot) +
-		theme.Dim.Render("    Tab / Shift+Tab switch · 1 2 3 jump · ? or Esc close")
-
-	var out []string
-	out = append(out, "")
-	out = append(out, theme.PreviewTitle.Render("  Tuiple — Keyboard Shortcuts"))
-	out = append(out, tabBar)
-	out = append(out, "")
-	out = append(out, cols)
-	if m.helpTabIdx < 2 {
-		// The ⌘ keys only exist where the terminal passes them through.
-		out = append(out, theme.Muted.Render(
-			"  ⌘ shortcuts reach tuiple through the \"nvim IDE\" iTerm2 profile (nvim-ide/install.sh);"+
-				" the plain keys work everywhere."))
-		out = append(out, theme.Muted.Render(
-			"  Every action is also in the palette — Ctrl+P — and can be rebound in the settings file."))
-	}
-
-	return strings.Join(out, "\n")
-}
 
 // ── Utilities ──────────────────────────────────────────────────────────
 

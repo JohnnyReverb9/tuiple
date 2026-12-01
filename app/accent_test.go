@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/theme"
@@ -71,5 +71,49 @@ func TestAccentRowKeepsItsStyleAfterTheDot(t *testing.T) {
 	last := before[strings.LastIndex(before, "\x1b["):]
 	if !strings.Contains(last, "48;") || !strings.Contains(last, "38;") {
 		t.Fatalf("name drawn with %q — row colour or background lost", last)
+	}
+}
+
+// Settings reopen on the tab they were closed on.
+func TestSettingsRememberTheTab(t *testing.T) {
+	m := newTestModel(t, project(t))
+	m = press(t, m, ",")
+	m = press(t, m, "4") // Layout
+	m = press(t, m, "esc")
+	if m.settingsPopup.IsActive() {
+		t.Fatal("Esc did not close settings")
+	}
+	m = press(t, m, ",")
+	if m.settingsPopup.tab != tabLayout {
+		t.Fatalf("reopened on tab %d, want Layout", m.settingsPopup.tab)
+	}
+	// A tab that is gone (Project outside a repository) falls back to the first.
+	m.settingsPopup.tab = tabProject
+	m = press(t, m, "esc")
+	m = press(t, m, ",")
+	if m.settingsPopup.tab != tabDelete {
+		t.Fatalf("reopened on missing tab %d", m.settingsPopup.tab)
+	}
+}
+
+// The : prompt keeps the bar's background under the text field — its
+// prompt, cursor and placeholder each end in a reset.
+func TestGoToBarKeepsItsBackground(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	m := newTestModel(t, project(t))
+	m = press(t, m, ":")
+	bar := m.renderPrompt()
+	for _, word := range []string{"ath — Tab completes", "Enter confirm"} { // the cursor sits on the "p"
+		i := strings.Index(bar, word)
+		if i < 0 {
+			t.Fatalf("no %q in %q", word, bar)
+		}
+		// Whatever was set since the last reset is in force for the word.
+		before := bar[:i]
+		active := before[strings.LastIndex(before, "\x1b[0m")+1:]
+		if !strings.Contains(active, "48;") {
+			t.Fatalf("%q drawn without the bar's background (%q)", word, active)
+		}
 	}
 }

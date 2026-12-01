@@ -18,18 +18,19 @@ import (
 
 const tagsAttr = "com.apple.metadata:_kMDItemUserTags"
 
-// TagColor is Finder's colour index for a tag.
+// TagColor is Finder's colour number for a tag, as it writes it after
+// the name ("Orange\n1"): the order of the old Finder labels.
 type TagColor int
 
 const (
 	TagNone TagColor = iota
-	TagGray
-	TagGreen
-	TagPurple
-	TagBlue
-	TagYellow
-	TagRed
 	TagOrange
+	TagRed
+	TagYellow
+	TagBlue
+	TagPurple
+	TagGreen
+	TagGray
 )
 
 // Tag is one Finder tag.
@@ -71,9 +72,30 @@ func ReadTags(path string) []Tag {
 	for _, s := range names {
 		name, color, _ := strings.Cut(s, "\n")
 		c, _ := strconv.Atoi(color)
+		if std, ok := standardColor(name); ok {
+			// Finder's own colour tags are known by name — which also
+			// repairs the ones tuiple wrote with the wrong numbers before
+			// v4.1.2 ("Red\n6").
+			c = int(std)
+		}
 		tags = append(tags, Tag{Name: name, Color: TagColor(c)})
 	}
 	return tags
+}
+
+// standardNames are Finder's colour tags by name, in English and in
+// Russian (Finder names them in the system language).
+var standardNames = map[string]TagColor{
+	"red": TagRed, "orange": TagOrange, "yellow": TagYellow, "green": TagGreen,
+	"blue": TagBlue, "purple": TagPurple, "gray": TagGray, "grey": TagGray,
+	"красный": TagRed, "оранжевый": TagOrange, "желтый": TagYellow, "жёлтый": TagYellow,
+	"зеленый": TagGreen, "зелёный": TagGreen, "синий": TagBlue, "фиолетовый": TagPurple,
+	"серый": TagGray,
+}
+
+func standardColor(name string) (TagColor, bool) {
+	c, ok := standardNames[strings.ToLower(name)]
+	return c, ok
 }
 
 // TagColors is the colours of path's tags that have one, for the dots in

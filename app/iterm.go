@@ -42,7 +42,7 @@ var terracottaTerminal = map[string]string{
 	"Background Color": "#F4F1EB", "Foreground Color": "#1E1B17", "Bold Color": "#1E1B17",
 	"Cursor Color": "#A4532F", "Cursor Text Color": "#F4F1EB", "Cursor Guide Color": "#ECE8E0",
 	"Selection Color": "#E6D3C8", "Selected Text Color": "#1E1B17", "Link Color": "#2C5367",
-	"Badge Color": "#A4532F",
+	"Badge Color":  "#A4532F",
 	"Ansi 0 Color": "#1E1B17", "Ansi 1 Color": "#A4532F", "Ansi 2 Color": "#4A6134",
 	"Ansi 3 Color": "#7A5418", "Ansi 4 Color": "#2C5367", "Ansi 5 Color": "#7B3A60",
 	"Ansi 6 Color": "#3E6B6B", "Ansi 7 Color": "#E9E4DB", "Ansi 8 Color": "#5C5248",
