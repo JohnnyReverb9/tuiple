@@ -1,7 +1,9 @@
 package system
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -165,5 +167,46 @@ func collect(cmd tea.Cmd) []tea.Msg {
 		return out
 	default:
 		return []tea.Msg{msg}
+	}
+}
+
+func TestContainerShell(t *testing.T) {
+	var m Model
+	m.svc.list = []Service{
+		{Kind: "docker", Name: "web", ID: "abc123", Running: true},
+		{Kind: "docker", Name: "old", ID: "def456"},
+		{Kind: "brew", Name: "php", Running: true},
+	}
+	if _, cmd := m.svcKey("e"); cmd == nil {
+		t.Fatal("e on a running container: no command")
+	}
+	got := strings.Join(containerShellCmd(m.svc.list[0]).Args, " ")
+	if !strings.HasPrefix(got, "docker exec -it abc123 sh -c ") || !strings.Contains(got, "bash") {
+		t.Fatalf("command = %q", got)
+	}
+	for _, i := range []int{1, 2} {
+		m.svc.cursor = i
+		next, cmd := m.svcKey("e")
+		if cmd != nil || !next.statusErr {
+			t.Fatalf("row %d: want a refusal, got cmd %v status %q", i, cmd != nil, next.status)
+		}
+	}
+
+	exitWith := func(code string) error { return exec.Command("sh", "-c", "exit "+code).Run() }
+	cases := []struct {
+		err     error
+		bad     bool
+		mention string
+	}{
+		{nil, false, "left the shell"},
+		{exitWith("1"), false, "left the shell"}, // the last command failed; fine
+		{exitWith("127"), true, "no shell"},
+		{errors.New("docker: not found"), true, "docker exec"},
+	}
+	for _, c := range cases {
+		s, bad := shellStatus(shellMsg{name: "web", err: c.err})
+		if bad != c.bad || !strings.Contains(s, c.mention) {
+			t.Errorf("err %v: %q bad=%v", c.err, s, bad)
+		}
 	}
 }

@@ -129,7 +129,9 @@ disk-usage view of the current folder that lists the biggest first, measures
 subfolders in the background and remembers their sizes, so a second look is
 instant (open, go up, send to the Trash, or jump to it in the list); and
 Docker containers, Homebrew services and launchd agents, which start, stop,
-restart and show logs from there.
+restart and show logs from there — and `e` opens a shell inside a running
+container (`docker exec -it`, bash where the image has it, sh otherwise);
+exit it to come back.
 
 With deletion set to use the Trash, the sidebar lists it with its item count.
 Inside, `P` puts the marked items back where they were trashed from (read from

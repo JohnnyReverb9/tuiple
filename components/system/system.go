@@ -155,7 +155,7 @@ func (m Model) hints() string {
 	case TabDisk:
 		return "Enter open  ·  ⌫ up  ·  d to Trash  ·  g show in list  ·  Tab page  ·  Esc close"
 	}
-	return "s start/stop  ·  r restart  ·  l logs  ·  Tab page  ·  Esc close"
+	return "s start/stop  ·  r restart  ·  l logs  ·  e shell  ·  Tab page  ·  Esc close"
 }
 
 // ── Input ──────────────────────────────────────────────────────────────
@@ -187,6 +187,9 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		return m, nil
 	case actionDoneMsg:
 		m.status, m.statusErr = msg.status, msg.err
+		return m, m.svc.load()
+	case shellMsg:
+		m.status, m.statusErr = shellStatus(msg)
 		return m, m.svc.load()
 	}
 	if !m.active {
@@ -379,7 +382,7 @@ func row(selected bool, text string, w int) string {
 // app hands those over even while the window is closed.
 func Handles(msg tea.Msg) bool {
 	switch msg.(type) {
-	case procsMsg, procTickMsg, diskListMsg, diskSizeMsg, servicesMsg, logsMsg, actionDoneMsg:
+	case procsMsg, procTickMsg, diskListMsg, diskSizeMsg, servicesMsg, logsMsg, actionDoneMsg, shellMsg:
 		return true
 	}
 	return false

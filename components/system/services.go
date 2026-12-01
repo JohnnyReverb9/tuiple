@@ -217,6 +217,12 @@ func (m Model) svcKey(key string) (Model, tea.Cmd) {
 		return m, serviceTask(sv, verb)
 	case "r":
 		return m, serviceTask(sv, "restart")
+	case "e":
+		if sv.Kind != "docker" || !sv.Running {
+			m.status, m.statusErr = "e opens a shell in a running Docker container", true
+			return m, nil
+		}
+		return m, containerShell(sv)
 	case "l":
 		if sv.Kind != "docker" {
 			m.status, m.statusErr = "logs are for Docker containers", true
@@ -228,6 +234,49 @@ func (m Model) svcKey(key string) (Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+// shellMsg reports how a shell in a container ended.
+type shellMsg struct {
+	name string
+	err  error
+}
+
+// containerShellScript picks the best shell the image has: bash where it
+// is installed, the POSIX sh every other image with a shell carries.
+const containerShellScript = `if command -v bash >/dev/null 2>&1; then exec bash -l; else exec sh; fi`
+
+// containerShellCmd is `docker exec -it <container> <shell>`.
+func containerShellCmd(sv Service) *exec.Cmd {
+	return exec.Command("docker", "exec", "-it", sv.ID, "sh", "-c", containerShellScript)
+}
+
+// containerShell hands the terminal to a shell inside the container, the
+// way the editor gets it, and takes it back when the shell exits. Mouse
+// reporting is switched back on afterwards, as for every program run
+// full-screen from tuiple.
+func containerShell(sv Service) tea.Cmd {
+	return tea.Sequence(
+		tea.ExecProcess(containerShellCmd(sv), func(err error) tea.Msg { return shellMsg{name: sv.Name, err: err} }),
+		tea.EnableMouseCellMotion,
+	)
+}
+
+// shellStatus words how the shell ended. A shell's exit code is that of
+// the last command typed, which says nothing; only docker's own codes for
+// "cannot run it" (126, 127) and a docker that would not start count.
+func shellStatus(msg shellMsg) (string, bool) {
+	var exit *exec.ExitError
+	switch {
+	case msg.err == nil:
+	case errors.As(msg.err, &exit):
+		if c := exit.ExitCode(); c == 126 || c == 127 {
+			return msg.name + " has no shell to open (a distroless image?)", true
+		}
+	default:
+		return "docker exec: " + msg.err.Error(), true
+	}
+	return "left the shell in " + msg.name, false
 }
 
 // serviceTask starts, stops or restarts a service as a background task:

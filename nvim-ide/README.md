@@ -30,6 +30,14 @@ What the script does:
 Go and PHP need `go` and `php` themselves (`brew install go php`), otherwise their
 language servers won't install.
 
+PHP style checks follow the project: phpcs runs only where a `phpcs.xml` (or
+`.phpcs.xml`, `*.dist`) is found up the tree, and php-cs-fixer formats on save
+only next to a `.php-cs-fixer.php` / `.php-cs-fixer.dist.php`. Without them
+phpcs would judge every file by PEAR rules — a note on nearly every line of
+ordinary code — and saving would reformat whole legacy files. Inline messages
+are shown for warnings and errors; hints such as "no type information" keep
+their gutter sign and appear on hover or with `]d`.
+
 > [tuiple](../README.md#cmd-shortcuts) reads the same Cmd keys in this profile:
 > Cmd+Shift+A, Cmd+E, Cmd+Shift+O, Cmd+Shift+F and Cmd+[ / Cmd+] do there what they do here.
 
