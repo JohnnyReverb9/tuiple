@@ -82,7 +82,14 @@ on its other tabs, remotes (add, change URL, rename, remove, fetch, open in the
 browser) and tags (create, delete, push). Like the JetBrains branches popup it
 lists recent branches first, folds `feature/…` branches into folders, compares
 any branch with the current one (`c`), and offers a smart checkout — stash,
-switch, restore — when uncommitted changes are in the way. Each branch shows how far it is ahead
+switch, restore — when uncommitted changes are in the way. Pull (`p`, or `U`
+to rebase) works like the IDE's Update Project: it fetches every remote first,
+so branches others pushed are there to check out right away, and says how many
+new branches and tags came in; `F` still fetches on its own. In between, the
+remotes of the repository on screen are fetched quietly every 10 minutes
+(`git.auto_fetch_minutes`), so `↓N` in the status bar shows what others pushed —
+without prompts: a remote that needs a password or a locked SSH key is simply
+skipped. Each branch shows how far it is ahead
 of or behind its upstream, a half-done merge or rebase can be continued or
 aborted from there, and outside a repository both panels offer `git init`.
 
@@ -364,6 +371,7 @@ Layout and git
 | `ui.preview_width_percent` | 15–60 | Same for the preview |
 | `git.enabled` | `true` `false` | Status markers, branch, `Ctrl+G`, `b`. Off means no background git calls at all |
 | `git.poll_seconds` | 1–60 | How often `git status` is re-checked — raise it in huge repositories |
+| `git.auto_fetch_minutes` | 0–120 | Fetch the open repository's remotes in the background this often (`0` = off); skipped while you are away, while a push or pull runs, or when anything fetched it recently |
 | `keys.cyrillic_layout` | `true` `false` | Cyrillic keystrokes act as the QWERTY key in the same position |
 
 Rebinding

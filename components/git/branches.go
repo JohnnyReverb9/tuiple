@@ -1037,8 +1037,28 @@ func firstMeaningfulLine(msg string) string {
 	return strings.TrimSpace(msg)
 }
 
-// parsePullOutput distils `git pull` combined output into one short line.
+// parsePullOutput distils `git pull` combined output into one short line,
+// with what the fetch brought in besides — new branches and tags.
 func parsePullOutput(out string) string {
+	summary := pullSummary(out)
+	var news []string
+	if n := strings.Count(out, "[new branch]"); n == 1 {
+		news = append(news, "1 new branch")
+	} else if n > 1 {
+		news = append(news, fmt.Sprintf("%d new branches", n))
+	}
+	if n := strings.Count(out, "[new tag]"); n == 1 {
+		news = append(news, "1 new tag")
+	} else if n > 1 {
+		news = append(news, fmt.Sprintf("%d new tags", n))
+	}
+	if len(news) > 0 {
+		summary += " · " + strings.Join(news, ", ")
+	}
+	return summary
+}
+
+func pullSummary(out string) string {
 	lower := strings.ToLower(out)
 	if strings.Contains(lower, "already up to date") || strings.Contains(lower, "is up to date") {
 		return "already up to date"
@@ -1058,8 +1078,12 @@ func parsePullOutput(out string) string {
 			return strings.TrimSpace(line)
 		}
 	}
-	if out != "" {
-		return firstLine(strings.TrimSpace(out))
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" && !strings.HasPrefix(line, "Fetching ") && !strings.HasPrefix(line, "From ") &&
+			!strings.Contains(line, "->") {
+			return line
+		}
 	}
 	return "pulled"
 }

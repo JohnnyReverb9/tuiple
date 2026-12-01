@@ -535,6 +535,19 @@ func (h SettingsPopup) rows() []settingRow {
 				reset: func(c *config.Config) { c.Git.PollSeconds = def.Git.PollSeconds },
 			},
 			{
+				kind:  settingNumber,
+				label: "Auto-fetch",
+				desc:  "fetch the remotes in the background every N minutes (0 = off)",
+				value: func(c config.Config) string {
+					if c.Git.AutoFetchMinutes == 0 {
+						return "off"
+					}
+					return fmt.Sprintf("%dm", c.Git.AutoFetchMinutes)
+				},
+				step:  func(c *config.Config, dir int) { c.Git.AutoFetchMinutes += dir },
+				reset: func(c *config.Config) { c.Git.AutoFetchMinutes = def.Git.AutoFetchMinutes },
+			},
+			{
 				kind:  settingToggle,
 				label: "Cyrillic layout keys",
 				desc:  "ЙЦУКЕН keys act as the QWERTY key in the same place",

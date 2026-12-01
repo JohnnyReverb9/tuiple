@@ -226,6 +226,12 @@ type Model struct {
 
 	deletesTicking bool
 	lastGitPoll    time.Time
+	// Auto-fetch: when each repository was last tried, whether a fetch is
+	// running, and when the user last touched a key or the mouse — away
+	// from the keyboard, nothing needs to stay current.
+	autoFetchAt  map[string]time.Time
+	autoFetching bool
+	lastInput    time.Time
 
 	// exitCwdFile is where the directory we quit in gets written, so a
 	// shell wrapper can cd there. Empty unless --cwd-file was passed.
@@ -340,6 +346,7 @@ func NewWithSession(views []filelist.ViewState, active int) Model {
 	}
 
 	m := Model{
+		lastInput:        time.Now(),
 		sidebar:          sidebar.New(),
 		watcher:          newWatcher(),
 		filelist:         tabs[active],
@@ -516,6 +523,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.lastGitPoll = time.Now()
 			m.refreshGit()
 		}
+		if cmd := m.autoFetchCmd(); cmd != nil {
+			pollCmds = append(pollCmds, cmd)
+		}
 		// Auto-refresh preview when the viewed file is modified on disk,
 		// or when the selected entry changed (e.g. the previewed file was deleted).
 		var previewCmd tea.Cmd
@@ -613,6 +623,19 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			msg = local
 		}
+	}
+
+	switch msg := msg.(type) {
+	case tea.KeyMsg:
+		m.lastInput = time.Now()
+	case tea.MouseMsg:
+		m.lastInput = time.Now()
+	case autoFetchDoneMsg:
+		m.autoFetching = false
+		if msg.fetched && msg.err == nil && msg.root == m.gitRoot {
+			m.refreshGit() // ahead / behind may have changed
+		}
+		return m, nil
 	}
 
 	if _, ok := msg.(tagsChangedMsg); ok {
@@ -1400,7 +1423,8 @@ func (m Model) dirsChanged(msg watch.ChangedMsg) (tea.Model, tea.Cmd) {
 // for the panels themselves, which no popup should intercept.
 func isBackgroundResult(msg tea.Msg) bool {
 	switch msg.(type) {
-	case filelist.EntriesLoadedMsg, filelist.DirChangedMsg, preview.ContentLoadedMsg,
+	case autoFetchDoneMsg,
+		filelist.EntriesLoadedMsg, filelist.DirChangedMsg, preview.ContentLoadedMsg,
 		preview.DirSizeComputedMsg, preview.AudioTickMsg, dirSizeResultMsg:
 		return true
 	}
@@ -2033,7 +2057,7 @@ func (m Model) renderHelp() string {
 			{"r / d / D", "Rename / Delete safe / Force-delete"},
 			{"m / R", "Merge into current / Rebase onto"},
 			{"t", "Track remote branch / untrack local"},
-			{"P / p / U", "Push / Pull / Pull with rebase"},
+			{"P / p / U", "Push / Pull (fetches all first) / Pull with rebase"},
 			{"F", "Fetch all remotes"},
 			{"C / A", "Continue / Abort merge or rebase"},
 			{"/  ·  Ctrl+R", "Filter  ·  Reload"},

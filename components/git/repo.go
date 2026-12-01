@@ -787,17 +787,38 @@ func Push(repo string, progress ...Progress) (string, error) {
 	return runProgress(repo, first(progress), "push", "--set-upstream", remote, h.Branch)
 }
 
-// Pull pulls from the upstream remote (merging or rebasing, as the
-// user's pull.rebase says) and returns combined output for status
-// reporting.
+// Pull updates the project the way JetBrains IDEs' Update Project does:
+// it fetches every remote first — so branches pushed by others show up
+// and can be checked out right after — then pulls the upstream (merging
+// or rebasing, as the user's pull.rebase says). The combined output goes
+// to the status line.
 func Pull(repo string, progress ...Progress) (string, error) {
-	return runProgress(repo, first(progress), "pull")
+	return fetchThenPull(repo, first(progress))
 }
 
-// PullRebase pulls and rebases local commits on top of the upstream —
+// PullRebase is Pull that rebases local commits on top of the upstream —
 // the way out when a plain pull reports divergent branches.
 func PullRebase(repo string, progress ...Progress) (string, error) {
-	return runProgress(repo, first(progress), "pull", "--rebase")
+	return fetchThenPull(repo, first(progress), "--rebase")
+}
+
+func fetchThenPull(repo string, report Progress, args ...string) (string, error) {
+	var fetched string
+	if names, _ := RemoteNames(repo); len(names) > 0 {
+		// Fetched explicitly rather than left to the pull: the pull fails
+		// on a branch without an upstream, and the new branches should
+		// arrive all the same.
+		out, err := runProgress(repo, report, "fetch", "--all", "--prune")
+		if err != nil {
+			return out, err
+		}
+		fetched = out
+	}
+	out, err := runProgress(repo, report, append([]string{"pull"}, args...)...)
+	if fetched != "" {
+		out = fetched + "\n" + out
+	}
+	return out, err
 }
 
 // Fetch fetches from all remotes and returns combined output for status

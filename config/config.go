@@ -106,6 +106,9 @@ type PreviewConfig struct {
 type GitConfig struct {
 	Enabled     bool `json:"enabled"`
 	PollSeconds int  `json:"poll_seconds"`
+	// AutoFetchMinutes fetches the open repository's remotes in the
+	// background this often; 0 switches it off.
+	AutoFetchMinutes int `json:"auto_fetch_minutes"`
 }
 
 // UIConfig covers the three-panel layout.
@@ -226,8 +229,9 @@ func Defaults() Config {
 			PreviewWidth: 30,
 		},
 		Git: GitConfig{
-			Enabled:     true,
-			PollSeconds: 1,
+			Enabled:          true,
+			PollSeconds:      1,
+			AutoFetchMinutes: 10,
 		},
 		Open: OpenConfig{
 			Editor: "",
@@ -399,6 +403,7 @@ func sanitize(c *Config) {
 	c.Preview.MaxTextKB = clamp(c.Preview.MaxTextKB, 4, 65536)
 	c.Preview.MaxMediaMB = clamp(c.Preview.MaxMediaMB, 1, 4096)
 	c.Git.PollSeconds = clamp(c.Git.PollSeconds, 1, 60)
+	c.Git.AutoFetchMinutes = clamp(c.Git.AutoFetchMinutes, 0, 120)
 
 	// Normalise extensions to ".ext" in lower case so matching at open
 	// time is a plain map lookup against filepath.Ext.

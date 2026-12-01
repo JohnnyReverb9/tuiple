@@ -400,3 +400,60 @@ func TestShortGitErrorStripsPrefixes(t *testing.T) {
 		t.Fatalf("shortGitError = %q", got)
 	}
 }
+
+// Pull is Update Project: it fetches every remote first, so a branch a
+// teammate pushed — to the upstream or to another remote — can be checked
+// out right after, even when the current branch has no upstream.
+func TestPullFetchesAllRemotesFirst(t *testing.T) {
+	mine := newRepo(t)
+	origin, fork := newBare(t), newBare(t)
+	sh(t, mine, "remote", "add", "origin", origin)
+	sh(t, mine, "remote", "add", "fork", fork)
+	sh(t, mine, "push", "-q", "-u", "origin", "main")
+
+	theirs := t.TempDir()
+	sh(t, theirs, "clone", "-q", origin, ".")
+	sh(t, theirs, "remote", "add", "fork", fork)
+	write(t, theirs, "a.txt", "two\n")
+	sh(t, theirs, "commit", "-q", "-am", "second")
+	sh(t, theirs, "push", "-q", "origin", "main")
+	sh(t, theirs, "switch", "-q", "-c", "feature")
+	sh(t, theirs, "push", "-q", "origin", "feature")
+	sh(t, theirs, "push", "-q", "fork", "feature:experiment")
+
+	out, err := Pull(mine)
+	if err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	if got := sh(t, mine, "log", "-1", "--format=%s"); got != "second" {
+		t.Fatalf("main is at %q, the pull did not merge", got)
+	}
+	for _, ref := range []string{"origin/feature", "fork/experiment"} {
+		sh(t, mine, "rev-parse", "--verify", "-q", "refs/remotes/"+ref)
+	}
+	if s := parsePullOutput(out); !strings.Contains(s, "2 new branches") {
+		t.Fatalf("summary %q does not mention the new branches", s)
+	}
+
+	// On a branch without an upstream the pull fails, but the fetch
+	// before it has still brought the news.
+	sh(t, mine, "switch", "-q", "-c", "local-only")
+	sh(t, theirs, "push", "-q", "origin", "feature:later")
+	if _, err := Pull(mine); err == nil {
+		t.Fatal("pull on a branch without upstream should fail")
+	}
+	sh(t, mine, "rev-parse", "--verify", "-q", "refs/remotes/origin/later")
+}
+
+func TestParsePullOutput(t *testing.T) {
+	cases := map[string]string{
+		"Fetching origin\nAlready up to date.":                                                             "already up to date",
+		"Fetching origin\nFrom /x\n * [new branch]      f -> origin/f\nAlready up to date.":                "already up to date · 1 new branch",
+		"From /x\n * [new tag]  v1 -> v1\n * [new tag]  v2 -> v2\nUpdating 1a2b3c4..5d6e7f8\nFast-forward": "Updating 1a2b3c4..5d6e7f8 · 2 new tags",
+	}
+	for in, want := range cases {
+		if got := parsePullOutput(in); got != want {
+			t.Errorf("parsePullOutput(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
