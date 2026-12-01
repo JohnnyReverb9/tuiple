@@ -68,7 +68,16 @@ func TestTextInputKeepsCyrillic(t *testing.T) {
 // The "/" key types "." on a Cyrillic layout, which is indistinguishable
 // from an English ".". It may only be re-mapped once a Cyrillic letter
 // has established which layout is in use.
+// stubLayout stands in for the system's answer about the layout.
+func stubLayout(t *testing.T, cyrillic, known bool) {
+	t.Helper()
+	prev := systemLayoutCyrillic
+	systemLayoutCyrillic = func() (bool, bool) { return cyrillic, known }
+	t.Cleanup(func() { systemLayoutCyrillic = prev })
+}
+
 func TestAmbiguousPunctuationFollowsLayout(t *testing.T) {
+	stubLayout(t, false, false) // the system cannot tell: letters decide
 	m := New(t.TempDir())
 
 	// English layout: "," stays "," and does not open help.
@@ -86,6 +95,37 @@ func TestAmbiguousPunctuationFollowsLayout(t *testing.T) {
 	updated, _ = model.Update(key(','))
 	if !updated.(Model).showHelp {
 		t.Fatal("',' did not open help while the layout was Cyrillic")
+	}
+}
+
+// After a Cyrillic letter the layout may be switched back to English
+// before any Latin letter is typed. Where the system says so, "," is the
+// comma it is — it used to open help (",", settings, opened "?").
+func TestCommaAfterSwitchingBackToEnglish(t *testing.T) {
+	m := New(t.TempDir())
+	updated, _ := m.Update(key('о')) // typed in the Russian layout
+	model := updated.(Model)
+
+	stubLayout(t, false, true) // …then switched to ABC
+	updated, _ = model.Update(key(','))
+	model = updated.(Model)
+	if model.showHelp {
+		t.Fatal("',' opened help although the system layout is English")
+	}
+	if !model.settingsPopup.IsActive() {
+		t.Fatal("',' did not open settings")
+	}
+	if model.cyrillicActive {
+		t.Fatal("still believes the layout is Cyrillic")
+	}
+
+	// And with the system on Russian, the key is "?" again.
+	stubLayout(t, true, true)
+	m = New(t.TempDir())
+	updated, _ = m.Update(key('о'))
+	updated, _ = updated.(Model).Update(key(','))
+	if !updated.(Model).showHelp {
+		t.Fatal("Russian layout: ',' should open help")
 	}
 }
 

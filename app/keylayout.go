@@ -82,11 +82,23 @@ func (m *Model) normalizeKey(k tea.KeyMsg) tea.KeyMsg {
 	}
 	if m.cyrillicActive {
 		if latin, ok := cyrillicPunct[r]; ok {
+			// The last letter was Cyrillic, but the layout may have been
+			// switched since — an English "," would then open help. Where
+			// the system can say which layout is on, it settles it.
+			if cyr, known := systemLayoutCyrillic(); known && !cyr {
+				m.cyrillicActive = false
+				return k
+			}
 			k.Runes = []rune{latin}
 		}
 	}
 	return k
 }
+
+// systemLayoutCyrillic asks the system whether the keyboard layout in use
+// is a Cyrillic one; known is false when it cannot tell. A variable, so
+// tests can stand in for the system.
+var systemLayoutCyrillic = currentLayoutCyrillic
 
 // acceptsText reports whether some part of the UI is currently reading
 // free-form text: a dialog prompt, the list filter, a search query, a
