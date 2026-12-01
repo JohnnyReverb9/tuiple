@@ -29,6 +29,13 @@ type NvimSettings struct {
 	Autosave     bool `json:"autosave"`
 	Clipboard    bool `json:"clipboard"`
 	FormatOnSave bool `json:"format_on_save"`
+	// FormatAlways formats on save even where the project declares no
+	// formatter (nvim-ide/nvim/lua/config/style.lua has the list of
+	// files that count); off, only projects that declare one are.
+	FormatAlways bool `json:"format_always"`
+	// StyleLinters is when style linters (phpcs, sqlfluff) run: "config"
+	// where the project has their ruleset, "always", or "off".
+	StyleLinters string `json:"style_linters"`
 
 	// Completion
 	EnterAccepts  string `json:"enter_accepts"` // after_arrows | always | never
@@ -40,6 +47,53 @@ type NvimSettings struct {
 	Languages map[string]bool `json:"languages"`
 	PHPLSP    string          `json:"php_lsp"`    // intelephense | phpactor
 	PythonLSP string          `json:"python_lsp"` // basedpyright | pyright
+
+	// Projects overrides some settings per project, keyed by the
+	// repository's top-level directory.
+	Projects map[string]NvimProject `json:"projects,omitempty"`
+}
+
+// NvimProject is one project's overrides; an empty field follows the
+// global setting.
+type NvimProject struct {
+	FormatOnSave string `json:"format_on_save,omitempty"` // off | config | always
+	StyleLinters string `json:"style_linters,omitempty"`  // off | config | always
+}
+
+// Style modes, in stepping order: never, where the project declares the
+// tool's config, everywhere.
+var NvimStyleModes = []string{"off", "config", "always"}
+
+// FormatMode is the global format-on-save setting as a style mode.
+func (s NvimSettings) FormatMode() string {
+	switch {
+	case !s.FormatOnSave:
+		return "off"
+	case s.FormatAlways:
+		return "always"
+	}
+	return "config"
+}
+
+// SetFormatMode stores a style mode as the global format-on-save setting.
+func (s *NvimSettings) SetFormatMode(mode string) {
+	s.FormatOnSave, s.FormatAlways = mode != "off", mode == "always"
+}
+
+// Project returns the overrides of the project at root.
+func (s NvimSettings) Project(root string) NvimProject { return s.Projects[root] }
+
+// SetProject stores the overrides of the project at root, dropping the
+// entry once nothing is overridden.
+func (s *NvimSettings) SetProject(root string, p NvimProject) {
+	if p == (NvimProject{}) {
+		delete(s.Projects, root)
+		return
+	}
+	if s.Projects == nil {
+		s.Projects = map[string]NvimProject{}
+	}
+	s.Projects[root] = p
 }
 
 // NvimLanguage is one language switch on the Neovim tab.
@@ -96,6 +150,7 @@ func NvimDefaults() NvimSettings {
 		Autosave:      true,
 		Clipboard:     true,
 		FormatOnSave:  true,
+		StyleLinters:  "config",
 		EnterAccepts:  "after_arrows",
 		GhostText:     true,
 		AutoDocs:      true,

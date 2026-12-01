@@ -72,30 +72,69 @@ return {
         },
         phpcs = {
           condition = function(ctx)
-            return vim.fs.find(
-              { "phpcs.xml", ".phpcs.xml", "phpcs.xml.dist", ".phpcs.xml.dist" },
-              { path = ctx.filename, upward = true }
-            )[1] ~= nil
+            return require("config.style").lint("phpcs", ctx.filename)
+          end,
+        },
+        -- sqlfluff without a .sqlfluff judges every dialect by ANSI SQL:
+        -- Postgres and Oracle syntax come out as errors, slowly.
+        sqlfluff = {
+          condition = function(ctx)
+            return require("config.style").lint("sql", ctx.filename)
           end,
         },
       },
     },
   },
 
-  -- PHP: php-cs-fixer formats on save only where the project configures
-  -- it; otherwise saving a legacy file would rewrite all of it.
+  -- PHP: php-cs-fixer only where the project configures it (or format on
+  -- save is set to "always" for it); otherwise the language server's
+  -- gentler formatter serves Cmd+Alt+L.
   {
     "stevearc/conform.nvim",
     optional = true,
     opts = {
       formatters = {
         php_cs_fixer = {
+          -- or wherever format on save is "always" for the project.
           condition = function(_, ctx)
-            return vim.fs.find(
-              { ".php-cs-fixer.php", ".php-cs-fixer.dist.php", ".php_cs", ".php_cs.dist" },
-              { path = ctx.filename, upward = true }
-            )[1] ~= nil
+            local style = require("config.style")
+            return style.has("php", ctx.filename) or style.mode("format", ctx.filename) == "always"
           end,
+          -- Without a project config, PSR-12 given outright: run bare,
+          -- php-cs-fixer writes a .php-cs-fixer.dist.php into the project
+          -- and edits its .gitignore instead of formatting.
+          args = function(_, ctx)
+            if require("config.style").has("php", ctx.filename) then
+              return { "fix", "$FILENAME" }
+            end
+            return { "fix", "--rules=@PSR12", "--using-cache=no", "$FILENAME" }
+          end,
+        },
+      },
+    },
+  },
+
+  -- Go: goimports (gofmt plus imports), the format every Go tool agrees
+  -- on. gofumpt is stricter and rewrites code gofmt accepts — a diff in
+  -- any repository that does not use it.
+  {
+    "stevearc/conform.nvim",
+    optional = true,
+    opts = function(_, opts)
+      opts.formatters_by_ft = opts.formatters_by_ft or {}
+      opts.formatters_by_ft.go = { "goimports" }
+    end,
+  },
+  {
+    "neovim/nvim-lspconfig",
+    opts = {
+      servers = {
+        gopls = { settings = { gopls = { gofumpt = false } } },
+        -- basedpyright's default is its strictest mode, which flags
+        -- every untyped value; "standard" is pyright's — real errors.
+        -- A pyrightconfig.json or [tool.basedpyright] still overrides.
+        basedpyright = {
+          settings = { basedpyright = { analysis = { typeCheckingMode = "standard" } } },
         },
       },
     },

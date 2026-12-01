@@ -166,6 +166,7 @@ func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) 
 		m.historyPopup.Start()
 		return m, nil, true
 	case keys.Settings:
+		m.settingsPopup.SetProject(m.gitRoot)
 		m.settingsPopup.Start()
 		return m, nil, true
 	case keys.Tasks:

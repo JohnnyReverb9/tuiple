@@ -23,6 +23,14 @@ M.defaults = {
   autosave = true, -- write buffers when switching away, like the IDE
   clipboard = true, -- yank / paste through the macOS clipboard
   format_on_save = true,
+  -- With format_on_save: false formats only files whose project declares
+  -- a formatter (config/style.lua); true formats everything.
+  format_always = false,
+  style_linters = "config", -- phpcs / sqlfluff: "config" | "always" | "off"
+  -- Per-project overrides, keyed by the repository's top directory:
+  --   projects = { ["/path/to/repo"] = { format_on_save = "always", style_linters = "off" } }
+  -- with "off" | "config" | "always"; tuiple's Project settings tab edits them.
+  projects = {},
 
   -- Completion
   enter_accepts = "after_arrows", -- "after_arrows" | "always" | "never"
@@ -73,6 +81,20 @@ local function load()
 end
 
 M.settings = load()
+
+-- reload re-reads the file when it changed since the last read, for the
+-- settings that apply without a restart (format on save, style checks).
+local stamp
+function M.reload()
+  local st = vim.uv.fs_stat(M.path)
+  local now = st and (st.mtime.sec .. "." .. st.mtime.nsec .. ":" .. st.size) or ""
+  if now ~= stamp then
+    stamp = now
+    M.settings = load()
+  end
+  return M.settings
+end
+M.reload()
 
 -- LazyVim extras each language turns on.
 M.language_extras = {

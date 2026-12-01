@@ -92,3 +92,84 @@ func TestNeovimTabChangesSettingsFile(t *testing.T) {
 		t.Fatal("reset did not restore Go")
 	}
 }
+
+// moveTo walks the cursor from the top down to the row labelled label.
+func moveTo(t *testing.T, p SettingsPopup, label string) SettingsPopup {
+	t.Helper()
+	for i := 0; i < 80; i++ {
+		p, _ = p.Update(tea.KeyMsg{Type: tea.KeyUp})
+	}
+	for i := 0; i < 80 && p.currentRow().label != label; i++ {
+		p, _ = p.Update(tea.KeyMsg{Type: tea.KeyDown})
+	}
+	if p.currentRow().label != label {
+		t.Fatalf("row %q not reachable", label)
+	}
+	return p
+}
+
+// Format on save and style checks are three-way on the Neovim tab, and
+// the Project tab — shown inside a repository — overrides them for that
+// repository alone.
+func TestNeovimStyleModesAndProjectTab(t *testing.T) {
+	connectNvim(t)
+	p := NewSettingsPopup()
+	p.SetSize(120, 40)
+	p.Start()
+	if got := p.tabTitles(); got[len(got)-1] == "Project" {
+		t.Fatal("Project tab outside a repository")
+	}
+
+	p.setTab(tabNeovim)
+	p = moveTo(t, p, "Format on save")
+	if !strings.Contains(p.View(), "project config") {
+		t.Fatalf("default mode not shown:\n%s", p.View())
+	}
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRight}) // config → always
+	if s, _ := config.LoadNvim(); s.FormatMode() != "always" || !strings.Contains(p.status, "right away") {
+		t.Fatalf("mode %q, status %q", s.FormatMode(), p.status)
+	}
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRight}) // always → off
+	if s, _ := config.LoadNvim(); s.FormatOnSave || s.FormatMode() != "off" {
+		t.Fatalf("after off: %+v", s)
+	}
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	if s, _ := config.LoadNvim(); s.FormatMode() != "config" {
+		t.Fatalf("reset: %q", s.FormatMode())
+	}
+
+	// The Project tab.
+	root := "/work/luckycrm"
+	p.SetProject(root)
+	p.Start()
+	titles := p.tabTitles()
+	if titles[len(titles)-1] != "Project" {
+		t.Fatalf("tabs = %q", titles)
+	}
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("8")})
+	if p.tab != tabProject || !strings.Contains(p.View(), "luckycrm") || !strings.Contains(p.View(), "default: project config") {
+		t.Fatalf("project tab:\n%s", p.View())
+	}
+	p = moveTo(t, p, "Format on save")
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRight}) // default → off
+	s, _ := config.LoadNvim()
+	if got := s.Project(root).FormatOnSave; got != "off" {
+		t.Fatalf("project format = %q", got)
+	}
+	if s.FormatMode() != "config" {
+		t.Fatal("the project override changed the global setting")
+	}
+	p = moveTo(t, p, "Style checks")
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyLeft}) // default → always (wraps back)
+	if s, _ := config.LoadNvim(); s.Project(root).StyleLinters != "always" {
+		t.Fatalf("project lint = %q", s.Project(root).StyleLinters)
+	}
+
+	// Back to defaults: the project entry disappears from the file.
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	p = moveTo(t, p, "Format on save")
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	if s, _ := config.LoadNvim(); len(s.Projects) != 0 {
+		t.Fatalf("projects left: %+v", s.Projects)
+	}
+}

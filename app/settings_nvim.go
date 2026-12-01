@@ -2,10 +2,12 @@ package app
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/JohnnyReverb9/tuiple/config"
+	"github.com/JohnnyReverb9/tuiple/filesystem"
 )
 
 // nvimRows is the Neovim tab: the settings of the nvim-ide config, stored
@@ -101,8 +103,16 @@ func (h SettingsPopup) nvimRows() []settingRow {
 			func(s *config.NvimSettings) *bool { return &s.Autosave }),
 		toggle("macOS clipboard", "y and p use the system clipboard",
 			func(s *config.NvimSettings) *bool { return &s.Clipboard }),
-		toggle("Format on save", "run the language's formatter on every write",
-			func(s *config.NvimSettings) *bool { return &s.FormatOnSave }),
+		styleRow("Format on save", formatModeDesc, nv.FormatMode(),
+			func(dir int) error {
+				return save(func(s *config.NvimSettings) { s.SetFormatMode(cycle(s.FormatMode(), config.NvimStyleModes, dir)) })
+			},
+			func() error { return save(func(s *config.NvimSettings) { s.SetFormatMode(def.FormatMode()) }) }),
+		styleRow("Style checks", lintModeDesc, nv.StyleLinters,
+			func(dir int) error {
+				return save(func(s *config.NvimSettings) { s.StyleLinters = cycle(s.StyleLinters, config.NvimStyleModes, dir) })
+			},
+			func() error { return save(func(s *config.NvimSettings) { s.StyleLinters = def.StyleLinters }) }),
 	)
 
 	rows = append(rows, section("Completion")...)
@@ -157,4 +167,96 @@ func (h SettingsPopup) nvimRows() []settingRow {
 		settingRow{kind: settingInfo, label: "Neovim reads it on start: restart it, or run :restart inside."},
 	)
 	return rows
+}
+
+// styleModeLabel names a style mode on screen.
+func styleModeLabel(mode string) string {
+	switch mode {
+	case "off":
+		return "off"
+	case "always":
+		return "always"
+	case "":
+		return "default"
+	}
+	return "project config"
+}
+
+func formatModeDesc(mode string) string {
+	switch mode {
+	case "off":
+		return "never format on save; Cmd+Alt+L still reformats"
+	case "always":
+		return "format every file on save, with the language's formatter and its defaults"
+	}
+	return "format on save only where the project has a formatter config (.php-cs-fixer.php, .prettierrc, [tool.ruff], .clang-format…); Go always"
+}
+
+func lintModeDesc(mode string) string {
+	switch mode {
+	case "off":
+		return "no phpcs / sqlfluff, even with a ruleset"
+	case "always":
+		return "phpcs and sqlfluff everywhere — PEAR and ANSI SQL rules where the project has none"
+	}
+	return "phpcs and sqlfluff only where the project has a phpcs.xml / .sqlfluff"
+}
+
+// styleRow is a row stepping through the style modes, described by what
+// the current one does.
+func styleRow(label string, describe func(string) string, mode string, apply func(int) error, resetTo func() error) settingRow {
+	return settingRow{
+		kind:    settingChoice,
+		label:   label,
+		value:   func(config.Config) string { return styleModeLabel(mode) },
+		dyn:     func(config.Config) string { return describe(mode) },
+		apply:   apply,
+		resetTo: resetTo,
+	}
+}
+
+// projectRows is the Project tab: Neovim settings that override the
+// global ones for the repository tuiple is in.
+func (h SettingsPopup) projectRows() []settingRow {
+	root := h.project
+	nv := h.nv
+	p := nv.Project(root)
+	save := func(fn func(*config.NvimProject)) error {
+		return config.UpdateNvim(func(s *config.NvimSettings) {
+			cur := s.Project(root)
+			fn(&cur)
+			s.SetProject(root, cur)
+		})
+	}
+	// "" (follow the global setting) comes first, then the modes.
+	modes := append([]string{""}, config.NvimStyleModes...)
+	override := func(label string, describe func(string) string, global string, get func(*config.NvimProject) *string) settingRow {
+		cur := *get(&p)
+		row := styleRow(label, describe, cur,
+			func(dir int) error { return save(func(q *config.NvimProject) { *get(q) = cycle(*get(q), modes, dir) }) },
+			func() error { return save(func(q *config.NvimProject) { *get(q) = "" }) })
+		row.value = func(config.Config) string {
+			if cur == "" {
+				return "default: " + styleModeLabel(global)
+			}
+			return styleModeLabel(cur)
+		}
+		row.dyn = func(config.Config) string {
+			if cur == "" {
+				return "as on the Neovim tab — " + describe(global)
+			}
+			return describe(cur)
+		}
+		return row
+	}
+	return []settingRow{
+		{kind: settingInfo, label: "Neovim in " + filepath.Base(root)},
+		{kind: settingInfo, label: filesystem.ShortenPath(root)},
+		{kind: settingInfo},
+		override("Format on save", formatModeDesc, nv.FormatMode(), func(q *config.NvimProject) *string { return &q.FormatOnSave }),
+		override("Style checks", lintModeDesc, nv.StyleLinters, func(q *config.NvimProject) *string { return &q.StyleLinters }),
+		{kind: settingInfo},
+		{kind: settingInfo, label: "Overrides the Neovim tab for files in this repository only."},
+		{kind: settingInfo, label: "Neovim applies it right away — no restart needed."},
+	}
 }

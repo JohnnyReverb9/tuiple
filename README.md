@@ -322,6 +322,10 @@ When the editor is `nvim` with the [nvim-ide](nvim-ide/README.md) config from
 this repository, a seventh section, **Neovim**, sets up the editor itself —
 colour scheme, line numbers, tabs, completion, which languages get a server —
 in `~/.config/nvim-ide/settings.json`, read by Neovim on its next start.
+Inside a git repository an eighth one, **Project**, overrides format on save
+and style checks (off / project config / always) for that repository alone —
+full reformatting in one project, none in another. Those two apply in a running
+Neovim without a restart.
 
 Deleting
 

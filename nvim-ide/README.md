@@ -30,13 +30,36 @@ What the script does:
 Go and PHP need `go` and `php` themselves (`brew install go php`), otherwise their
 language servers won't install.
 
-PHP style checks follow the project: phpcs runs only where a `phpcs.xml` (or
-`.phpcs.xml`, `*.dist`) is found up the tree, and php-cs-fixer formats on save
-only next to a `.php-cs-fixer.php` / `.php-cs-fixer.dist.php`. Without them
-phpcs would judge every file by PEAR rules — a note on nearly every line of
-ordinary code — and saving would reformat whole legacy files. Inline messages
-are shown for warnings and errors; hints such as "no type information" keep
-their gutter sign and appear on hover or with `]d`.
+Code style follows the project, as in JetBrains IDEs. Two settings choose how
+(tuiple's Neovim tab, or `format_on_save` / `format_always` / `style_linters`
+in `settings.json`): **Format on save** and **Style checks**, each *off*,
+*project config* (the default, described below) or *always*. Tuiple's
+**Project** tab overrides them per repository, stored under `projects` keyed by
+the repository's top directory; Neovim reads changes to these without a restart.
+With *always*, PHP is formatted by php-cs-fixer with PSR-12 where the project
+has no config of its own (run bare, php-cs-fixer would instead write a config
+file into the project and edit its `.gitignore`).
+
+- **Format on save** only where the project declares a formatter — a
+  `.php-cs-fixer.php`, `.prettierrc` (or `"prettier"` in `package.json`), an
+  ESLint config, `[tool.ruff]` / `[tool.black]`, `.clang-format`, `.sqlfluff`,
+  `stylua.toml`, `.editorconfig` for shell. Go (and Rust, Zig, Terraform) are
+  always formatted — their style is the language's; Go uses `goimports`, not the
+  stricter gofumpt. Elsewhere saving (and autosave on switching buffers) leaves
+  the file alone; `Cmd+Alt+L` still reformats on request. Before this, the PHP
+  language server rewrote every file it saved.
+- **Style linters** likewise: phpcs only with a `phpcs.xml`, sqlfluff only with a
+  `.sqlfluff` — without them they judge code by PEAR and ANSI SQL and flag
+  nearly every line.
+- **Indentation** is read from the file (tabs, or 2 / 4 / 8 spaces), like the
+  IDE's "detect existing indents"; an `.editorconfig` wins, and the
+  `tab_width` / `expand_tab` settings apply to new files.
+- **Python** type checking runs in basedpyright's `standard` mode (pyright's
+  default) rather than its strictest one; a `pyrightconfig.json` overrides it.
+- Inline messages are shown for warnings and errors; hints such as "no type
+  information" keep their gutter sign and appear on hover or with `]d`.
+
+The rules live in `nvim/lua/config/style.lua`.
 
 > [tuiple](../README.md#cmd-shortcuts) reads the same Cmd keys in this profile:
 > Cmd+Shift+A, Cmd+E, Cmd+Shift+O, Cmd+Shift+F and Cmd+[ / Cmd+] do there what they do here.
@@ -129,6 +152,7 @@ Everything else is stock LazyVim: `Space` opens the which-key menu
 ## Where things are
 
 - `nvim/lua/config/keymaps.lua` — the PhpStorm key layer
+- `nvim/lua/config/style.lua` — code style and indentation per project
 - `nvim/lua/plugins/completion.lua` — completion behaviour (blink.cmp)
 - `nvim/lua/plugins/languages.lua` — HTML/CSS/Emmet/bash; other languages are LazyVim extras chosen in the settings
 - `nvim/lua/config/ide.lua` — the settings file, its keys and defaults

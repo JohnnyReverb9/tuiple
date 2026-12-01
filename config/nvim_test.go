@@ -83,3 +83,31 @@ func TestNvimConnected(t *testing.T) {
 		}
 	}
 }
+
+// A settings file written before the style modes existed keeps the
+// project-driven default, and an override only touches its project.
+func TestNvimStyleModesFromOldFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	t.Setenv("NVIM_IDE_SETTINGS", path)
+	os.WriteFile(path, []byte(`{"format_on_save": true, "tab_width": 2}`), 0o644)
+	s, err := LoadNvim()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.FormatMode() != "config" || s.StyleLinters != "config" {
+		t.Fatalf("format %q, lint %q", s.FormatMode(), s.StyleLinters)
+	}
+	if err := UpdateNvim(func(s *NvimSettings) {
+		s.SetProject("/a", NvimProject{FormatOnSave: "always"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = LoadNvim()
+	if s.Project("/a").FormatOnSave != "always" || s.Project("/b") != (NvimProject{}) || s.TabWidth != 2 {
+		t.Fatalf("after override: %+v", s)
+	}
+	UpdateNvim(func(s *NvimSettings) { s.SetProject("/a", NvimProject{}) })
+	if s, _ := LoadNvim(); s.Projects != nil && len(s.Projects) != 0 {
+		t.Fatalf("empty override kept: %+v", s.Projects)
+	}
+}

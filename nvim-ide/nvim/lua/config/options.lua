@@ -10,11 +10,15 @@ vim.g.lazyvim_picker = "snacks"
 vim.g.lazyvim_php_lsp = ide.php_lsp -- (settings) intelephense is closest to PhpStorm
 vim.g.lazyvim_python_lsp = ide.python_lsp -- (settings)
 vim.g.ai_cmp = false -- no AI provider: Tab belongs to regular completion
-vim.g.autoformat = ide.format_on_save -- (settings)
+-- (settings) Each buffer decides for itself (vim.b.autoformat, set in
+-- config/style.lua from the global and per-project modes).
+vim.g.autoformat = true
+vim.g.lazyvim_prettier_needs_config = true -- prettier only where the project uses it
 
 local opt = vim.opt
 
--- Indentation (settings); formatters still win per language
+-- Indentation (settings): the default for new files. An existing file keeps
+-- the indentation it has, and an .editorconfig wins over both (config/style.lua).
 opt.expandtab = ide.expand_tab
 opt.tabstop = ide.tab_width
 opt.shiftwidth = ide.tab_width

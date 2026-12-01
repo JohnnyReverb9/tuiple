@@ -45,17 +45,22 @@ const (
 	tabLayout
 	tabOpening
 	tabSystem
-	tabNeovim // only while the editor is the nvim-ide config
+	tabNeovim  // only while the editor is the nvim-ide config
+	tabProject // Neovim overrides for the repository tuiple is in
 )
 
 var settingsTabTitles = []string{"Delete", "Files", "Preview", "Layout", "Opening", "System"}
 
 // tabTitles is settingsTabTitles plus Neovim when that tab applies.
 func (h SettingsPopup) tabTitles() []string {
-	if config.NvimConnected(config.Get().Editor()) {
-		return append(append([]string(nil), settingsTabTitles...), "Neovim")
+	if !config.NvimConnected(config.Get().Editor()) {
+		return settingsTabTitles
 	}
-	return settingsTabTitles
+	titles := append(append([]string(nil), settingsTabTitles...), "Neovim")
+	if h.project != "" {
+		titles = append(titles, "Project")
+	}
+	return titles
 }
 
 type settingKind int
@@ -118,6 +123,8 @@ type SettingsPopup struct {
 
 	// nv is the Neovim tab's settings as last read from disk.
 	nv config.NvimSettings
+	// project is the repository the Project tab is about ("" outside one).
+	project string
 
 	// lastClick / lastClickAt remember the last row clicked, for double
 	// clicks.
@@ -159,6 +166,10 @@ func (h *SettingsPopup) Start() {
 }
 
 func (h *SettingsPopup) Stop() { h.active = false }
+
+// SetProject names the repository the Project tab configures; "" hides
+// the tab.
+func (h *SettingsPopup) SetProject(root string) { h.project = root }
 
 func (h *SettingsPopup) reloadNvim() {
 	nv, err := config.LoadNvim()
@@ -515,6 +526,8 @@ func (h SettingsPopup) rows() []settingRow {
 
 	case tabNeovim:
 		return h.nvimRows()
+	case tabProject:
+		return h.projectRows()
 
 	default: // tabSystem
 		return []settingRow{
@@ -662,7 +675,7 @@ func (h SettingsPopup) Update(msg tea.Msg) (SettingsPopup, tea.Cmd) {
 		n := len(h.tabTitles())
 		h.setTab(settingsTab((int(h.tab) + n - 1) % n))
 		return h, nil
-	case "1", "2", "3", "4", "5", "6", "7":
+	case "1", "2", "3", "4", "5", "6", "7", "8":
 		if i := int(keyMsg.String()[0] - '1'); i < len(h.tabTitles()) {
 			h.setTab(settingsTab(i))
 		}
@@ -780,6 +793,10 @@ func (h *SettingsPopup) saveNvim(err error) {
 		return
 	}
 	h.reloadNvim()
+	if h.tab == tabProject || h.styleRowSelected() {
+		h.setStatus("saved — Neovim applies it right away, no restart", true)
+		return
+	}
 	h.setStatus("saved — restart nvim (or :restart) to apply", true)
 }
 
@@ -1096,7 +1113,20 @@ func orEnv(raw, resolved string) string {
 func settingsTabLabel(title string) string {
 	icon := map[string]icons.UI{
 		"Delete": icons.Delete, "Files": icons.Files, "Preview": icons.Preview, "Layout": icons.Layout,
-		"Opening": icons.Open, "System": icons.Settings, "Neovim": icons.Vim,
+		"Opening": icons.Open, "System": icons.Settings, "Neovim": icons.Vim, "Project": icons.Folder,
 	}[title]
 	return icons.Sym(icon) + title
+}
+
+// styleRowSelected reports whether the cursor is on a format / style row
+// of the Neovim tab — those apply without restarting Neovim.
+func (h SettingsPopup) styleRowSelected() bool {
+	if h.tab != tabNeovim {
+		return false
+	}
+	switch h.currentRow().label {
+	case "Format on save", "Style checks":
+		return true
+	}
+	return false
 }
