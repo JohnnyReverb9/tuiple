@@ -124,6 +124,9 @@ type UIConfig struct {
 	// TerminalColors writes the accent's colours into the iTerm2 profile
 	// of nvim-ide and into bookokrat's theme, so they follow the accent too.
 	TerminalColors bool `json:"terminal_colors"`
+	// Appearance is light or dark, or auto to follow the terminal's
+	// background. Neovim, iTerm2 and bookokrat follow it with the accent.
+	Appearance string `json:"appearance"`
 }
 
 // OpenRule routes a set of extensions to a command. The first rule whose
@@ -234,6 +237,7 @@ func Defaults() Config {
 			Preview:        true,
 			SidebarWidth:   20,
 			Accent:         "blue",
+			Appearance:     "auto",
 			TerminalColors: true,
 			PreviewWidth:   30,
 		},
@@ -410,6 +414,11 @@ func sanitize(c *Config) {
 	c.UI.PreviewWidth = clamp(c.UI.PreviewWidth, 15, 60)
 	if c.UI.Accent = strings.ToLower(strings.TrimSpace(c.UI.Accent)); c.UI.Accent == "" {
 		c.UI.Accent = "blue"
+	}
+	switch c.UI.Appearance = strings.ToLower(strings.TrimSpace(c.UI.Appearance)); c.UI.Appearance {
+	case "light", "dark":
+	default:
+		c.UI.Appearance = "auto"
 	}
 
 	c.Preview.MaxTextKB = clamp(c.Preview.MaxTextKB, 4, 65536)

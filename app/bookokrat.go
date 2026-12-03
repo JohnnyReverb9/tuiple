@@ -19,7 +19,8 @@ import (
 // bookokrat's config.yaml — custom_themes, an entry named "Tuiple …" — and
 // points `theme:` at it. Terracotta is its paper-and-clay palette; every
 // other accent, blue included, a light palette with the accent for
-// keywords, links and the selection. With the setting off, the theme that
+// keywords, links and the selection — light or dark, as tuiple's
+// Appearance is in effect when it starts. With the setting off, the theme that
 // was chosen before comes back, remembered next to tuiple's config.
 
 const bookokratPrefix = "Tuiple "
@@ -38,40 +39,63 @@ func bookokratPreviousPath() string {
 	return filepath.Join(filepath.Dir(config.Path()), "bookokrat-theme")
 }
 
-// bookokratPalette is the base16 palette for an accent (base00 … base0F).
-func bookokratPalette(accent string) []string {
+// bookokratPalette is the base16 palette for an accent (base00 … base0F),
+// light or dark.
+func bookokratPalette(accent string, dark bool) []string {
 	if accent == "terracotta" {
+		if dark {
+			return []string{
+				"221D19", "2B2420", "5A3426", "8E8578", "B5AA9C", "E8E1D6", "E8E1D6", "F4F1EB",
+				"E08A62", "C98BB0", "D9A65A", "9DB57A", "8CB8B0", "8FB3C7", "E08A62", "C9A27E",
+			}
+		}
 		return []string{
 			"F4F1EB", "E9E4DB", "E6D3C8", "8E8578", "5C5248", "1E1B17", "1E1B17", "1E1B17",
 			"A4532F", "7B3A60", "7A5418", "4A6134", "3E6B6B", "2C5367", "A4532F", "5A3B27",
 		}
 	}
 	main, sel := "1d4ed8", "dbeafe"
+	if dark {
+		main, sel = "82aaff", "2d3f76"
+	}
 	for _, a := range theme.Accents {
 		if a.Name == accent {
-			main = strings.TrimPrefix(a.Main.Light, "#")
-			sel = strings.TrimPrefix(a.Selected.Light, "#")
+			main, sel = strings.TrimPrefix(a.Main.Light, "#"), strings.TrimPrefix(a.Selected.Light, "#")
+			if dark {
+				main, sel = strings.TrimPrefix(a.Main.Dark, "#"), strings.TrimPrefix(a.Selected.Dark, "#")
+			}
+		}
+	}
+	main, sel = strings.ToUpper(main), strings.ToUpper(sel)
+	if dark {
+		return []string{
+			"1E2030", "2A2D3E", sel, "6B7089", "9AA0B8", "C8D3F5", "DDE3F7", "FFFFFF",
+			"FF757F", "FF966C", "FFC777", "C3E88D", "86E1FC", main, main, "C9A27E",
 		}
 	}
 	return []string{
-		"FAFAFA", "EEF0F3", strings.ToUpper(sel), "8A8F98", "5C6370", "1F2328", "1F2328", "000000",
-		"B91C1C", "C2410C", "A16207", "15803D", "0E7490", strings.ToUpper(main), strings.ToUpper(main), "7C4A2D",
+		"FAFAFA", "EEF0F3", sel, "8A8F98", "5C6370", "1F2328", "1F2328", "000000",
+		"B91C1C", "C2410C", "A16207", "15803D", "0E7490", main, main, "7C4A2D",
 	}
 }
 
-func bookokratThemeName(accent string) string {
+func bookokratThemeName(accent string, dark bool) string {
 	if accent == "" {
 		accent = "blue"
 	}
-	return bookokratPrefix + strings.ToUpper(accent[:1]) + accent[1:]
+	name := bookokratPrefix + strings.ToUpper(accent[:1]) + accent[1:]
+	if dark {
+		name += " Dark"
+	}
+	return name
 }
 
-func bookokratThemeEntry(accent string) []string {
+func bookokratThemeEntry(accent string, dark bool) []string {
 	lines := []string{
-		fmt.Sprintf("  - scheme: %q", bookokratThemeName(accent)),
+		fmt.Sprintf("  - scheme: %q", bookokratThemeName(accent, dark)),
 		`    author: "tuiple (follows its accent colour)"`,
 	}
-	for i, c := range bookokratPalette(accent) {
+	for i, c := range bookokratPalette(accent, dark) {
 		lines = append(lines, fmt.Sprintf("    base%02X: %q", i, c))
 	}
 	return lines
@@ -84,7 +108,7 @@ var (
 
 // syncBookokratTheme brings bookokrat's theme in line with the accent. It
 // does nothing when bookokrat has no config, and writes only on a change.
-func syncBookokratTheme(accent string, follow bool) error {
+func syncBookokratTheme(accent string, follow, dark bool) error {
 	path := bookokratConfigPath()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -98,7 +122,7 @@ func syncBookokratTheme(accent string, follow bool) error {
 
 	lines, start, end := removeOurThemes(lines)
 	if managed {
-		entry := bookokratThemeEntry(accent)
+		entry := bookokratThemeEntry(accent, dark)
 		if start < 0 {
 			lines = append(lines, "custom_themes:")
 			lines = append(lines, entry...)
@@ -126,7 +150,7 @@ func syncBookokratTheme(accent string, follow bool) error {
 		if !ours && current != "" {
 			_ = os.WriteFile(bookokratPreviousPath(), []byte(current+"\n"), 0o644)
 		}
-		line := fmt.Sprintf("theme: %q", bookokratThemeName(accent))
+		line := fmt.Sprintf("theme: %q", bookokratThemeName(accent, dark))
 		if at < 0 {
 			lines = append([]string{line}, lines...)
 		} else {

@@ -1,21 +1,17 @@
 -- Terracotta: warm paper, clay accent. A port of the Sublime Text colour
--- scheme of the same name — the same palette and the same choices:
+-- scheme of the same name, plus a dark twin — the same choices in both:
 -- keywords in clay, strings in ochre, numbers and constants in plum,
 -- functions in slate, types in umber, additions in moss.
 
--- A light scheme. Switching 'background' makes Neovim reload the scheme
--- in g:colors_name, which would paint over this one: forget it first.
-if vim.o.background ~= "light" then
-  vim.g.colors_name = nil
-  vim.o.background = "light"
-end
+-- Light (warm paper) or dark (warm umber night), as 'background' says —
+-- tuiple's Appearance setting, or the terminal's own background.
 vim.cmd("highlight clear")
 if vim.g.syntax_on then
   vim.cmd("syntax reset")
 end
 vim.g.colors_name = "terracotta"
 
-local c = {
+local light = {
   bg = "#F4F1EB",
   panel = "#E9E4DB",
   line = "#ECE8E0",
@@ -36,7 +32,46 @@ local c = {
   title = "#EFECE6",
   status_fg = "#786E63",
   sidebar = "#AC6142",
+  warn_bg = "#F1E7D6",
+  info_bg = "#E3E8EA",
+  hint_bg = "#E6EADD",
+  add_bg = "#E3E8D6",
+  text_bg = "#E8D6B4",
+  teal = "#3E6B6B",
+  term_bright = { "#5E7A45", "#9A6D25", "#3D6C85", "#97507A", "#4F8484" },
 }
+
+local dark = {
+  bg = "#221D19",
+  panel = "#2B2420",
+  line = "#2E2722",
+  fg = "#E8E1D6",
+  muted = "#B5AA9C",
+  faint = "#8E8578",
+  gutter = "#5A4F45",
+  guide = "#3A322C",
+  accent = "#E08A62",
+  accent_soft = "#5A3426",
+  accent_faint = "#4A2E22",
+  inactive_sel = "#3E2F27",
+  ochre = "#D9A65A",
+  plum = "#C98BB0",
+  slate = "#8FB3C7",
+  umber = "#C9A27E",
+  moss = "#9DB57A",
+  title = "#26201C",
+  status_fg = "#A0958A",
+  sidebar = "#F0A07A",
+  warn_bg = "#3A3022",
+  info_bg = "#25313A",
+  hint_bg = "#2C3424",
+  add_bg = "#2C3424",
+  text_bg = "#4A3A22",
+  teal = "#8CB8B0",
+  term_bright = { "#B3CB90", "#E8BC73", "#A8C6D8", "#DAA3C3", "#A3CCC5" },
+}
+
+local c = vim.o.background == "dark" and dark or light
 
 local groups = {
   -- Editor
@@ -218,9 +253,9 @@ local groups = {
   DiagnosticHint = { fg = c.moss },
   DiagnosticOk = { fg = c.moss },
   DiagnosticVirtualTextError = { fg = c.accent, bg = c.accent_faint },
-  DiagnosticVirtualTextWarn = { fg = c.ochre, bg = "#F1E7D6" },
-  DiagnosticVirtualTextInfo = { fg = c.slate, bg = "#E3E8EA" },
-  DiagnosticVirtualTextHint = { fg = c.moss, bg = "#E6EADD" },
+  DiagnosticVirtualTextWarn = { fg = c.ochre, bg = c.warn_bg },
+  DiagnosticVirtualTextInfo = { fg = c.slate, bg = c.info_bg },
+  DiagnosticVirtualTextHint = { fg = c.moss, bg = c.hint_bg },
   DiagnosticUnderlineError = { sp = c.accent, undercurl = true },
   DiagnosticUnderlineWarn = { sp = c.ochre, undercurl = true },
   DiagnosticUnderlineInfo = { sp = c.slate, undercurl = true },
@@ -234,10 +269,10 @@ local groups = {
   LspSignatureActiveParameter = { fg = c.accent, bold = true },
 
   -- Diff and git
-  DiffAdd = { bg = "#E3E8D6" },
-  DiffChange = { bg = "#F1E7D6" },
+  DiffAdd = { bg = c.add_bg },
+  DiffChange = { bg = c.warn_bg },
   DiffDelete = { fg = c.accent, bg = c.accent_faint },
-  DiffText = { bg = "#E8D6B4" },
+  DiffText = { bg = c.text_bg },
   Added = { fg = c.moss },
   Changed = { fg = c.ochre },
   Removed = { fg = c.accent },
@@ -299,8 +334,8 @@ end
 
 -- The terminal's palette, for :terminal and the toggle terminal.
 local term = {
-  c.fg, c.accent, c.moss, c.ochre, c.slate, c.plum, "#3E6B6B", c.panel,
-  c.muted, c.sidebar, "#5E7A45", "#9A6D25", "#3D6C85", "#97507A", "#4F8484", c.bg,
+  c.fg, c.accent, c.moss, c.ochre, c.slate, c.plum, c.teal, c.panel,
+  c.muted, c.sidebar, c.term_bright[1], c.term_bright[2], c.term_bright[3], c.term_bright[4], c.term_bright[5], c.bg,
 }
 for i, col in ipairs(term) do
   vim.g["terminal_color_" .. (i - 1)] = col

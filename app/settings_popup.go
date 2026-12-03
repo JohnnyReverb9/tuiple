@@ -479,6 +479,14 @@ func (h SettingsPopup) rows() []settingRow {
 				reset: func(c *config.Config) { c.UI.Accent = def.UI.Accent },
 			},
 			{
+				kind:  settingChoice,
+				label: "Appearance",
+				desc:  "light or dark colours, or auto to follow the terminal — Neovim, iTerm2 and bookokrat too",
+				value: func(c config.Config) string { return c.UI.Appearance },
+				step:  func(c *config.Config, dir int) { c.UI.Appearance = cycle(c.UI.Appearance, AppearanceModes, dir) },
+				reset: func(c *config.Config) { c.UI.Appearance = def.UI.Appearance },
+			},
+			{
 				kind:  settingToggle,
 				label: "Terminal follows accent",
 				desc:  terminalColorsDesc(),

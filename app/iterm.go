@@ -19,7 +19,8 @@ import (
 // iTerm2 repaints open windows by itself: terracotta brings its whole
 // palette (paper background, clay cursor, warm ANSI colours), the other
 // accents the cursor and the selection, blue leaves the profile as it was.
-// Only the light-mode colours are set; dark mode keeps the parent's.
+// The Appearance setting picks the variants for macOS's light and dark
+// mode (auto: light in light, dark in dark).
 // nvim-ide/iterm/colors.py writes the same colours by hand.
 
 // itermProfilePath is the nvim-ide profile; $TUIPLE_ITERM_PROFILE points
@@ -51,26 +52,89 @@ var terracottaTerminal = map[string]string{
 	"Ansi 15 Color": "#F4F1EB",
 }
 
-const itermLight = " (Light)"
+// The profile keeps separate colours for macOS's light and dark mode
+// ("Use separate colors for light and dark mode" in the parent profile).
+const (
+	itermLight = " (Light)"
+	itermDark  = " (Dark)"
+)
 
-// terminalColors is what the accent paints the terminal with (nil: the
-// profile's own colours).
-func terminalColors(accent string) map[string]string {
-	switch accent {
-	case "terracotta":
+// terracottaDarkTerminal is Terracotta's dark twin: warm umber night,
+// paper-coloured text, the clay brightened.
+var terracottaDarkTerminal = map[string]string{
+	"Background Color": "#221D19", "Foreground Color": "#E8E1D6", "Bold Color": "#E8E1D6",
+	"Cursor Color": "#E08A62", "Cursor Text Color": "#221D19", "Cursor Guide Color": "#2E2722",
+	"Selection Color": "#5A3426", "Selected Text Color": "#E8E1D6", "Link Color": "#8FB3C7",
+	"Badge Color":  "#E08A62",
+	"Ansi 0 Color": "#2B2420", "Ansi 1 Color": "#E08A62", "Ansi 2 Color": "#9DB57A",
+	"Ansi 3 Color": "#D9A65A", "Ansi 4 Color": "#8FB3C7", "Ansi 5 Color": "#C98BB0",
+	"Ansi 6 Color": "#8CB8B0", "Ansi 7 Color": "#B5AA9C", "Ansi 8 Color": "#5A4F45",
+	"Ansi 9 Color": "#F0A07A", "Ansi 10 Color": "#B3CB90", "Ansi 11 Color": "#E8BC73",
+	"Ansi 12 Color": "#A8C6D8", "Ansi 13 Color": "#DAA3C3", "Ansi 14 Color": "#A3CCC5",
+	"Ansi 15 Color": "#E8E1D6",
+}
+
+// Plain light and dark palettes, for an accent other than terracotta when
+// the appearance is forced against macOS's mode — light colours in dark
+// mode or the other way round — and the profile's own would not match.
+var (
+	plainLightTerminal = map[string]string{
+		"Background Color": "#FAFAFA", "Foreground Color": "#1F2328", "Bold Color": "#1F2328",
+		"Cursor Guide Color": "#EEF0F3", "Selected Text Color": "#1F2328", "Link Color": "#1D4ED8",
+		"Ansi 0 Color": "#1F2328", "Ansi 1 Color": "#B91C1C", "Ansi 2 Color": "#15803D",
+		"Ansi 3 Color": "#A16207", "Ansi 4 Color": "#1D4ED8", "Ansi 5 Color": "#7E22CE",
+		"Ansi 6 Color": "#0E7490", "Ansi 7 Color": "#E5E7EB", "Ansi 8 Color": "#6B7280",
+		"Ansi 9 Color": "#DC2626", "Ansi 10 Color": "#16A34A", "Ansi 11 Color": "#CA8A04",
+		"Ansi 12 Color": "#2563EB", "Ansi 13 Color": "#9333EA", "Ansi 14 Color": "#0891B2",
+		"Ansi 15 Color": "#F9FAFB",
+	}
+	plainDarkTerminal = map[string]string{
+		"Background Color": "#222436", "Foreground Color": "#C8D3F5", "Bold Color": "#C8D3F5",
+		"Cursor Guide Color": "#2F334D", "Selected Text Color": "#C8D3F5", "Link Color": "#82AAFF",
+		"Ansi 0 Color": "#1B1D2B", "Ansi 1 Color": "#FF757F", "Ansi 2 Color": "#C3E88D",
+		"Ansi 3 Color": "#FFC777", "Ansi 4 Color": "#82AAFF", "Ansi 5 Color": "#C099FF",
+		"Ansi 6 Color": "#86E1FC", "Ansi 7 Color": "#828BB8", "Ansi 8 Color": "#444A73",
+		"Ansi 9 Color": "#FF8D94", "Ansi 10 Color": "#C7FB6D", "Ansi 11 Color": "#FFD8AB",
+		"Ansi 12 Color": "#9AB8FF", "Ansi 13 Color": "#CAABFF", "Ansi 14 Color": "#B2EBFF",
+		"Ansi 15 Color": "#C8D3F5",
+	}
+)
+
+// terminalColors is what the accent paints one of the profile's two modes
+// with (nil: the profile's own colours). dark picks the variant; native
+// says whether it matches the mode it goes into — dark colours in dark
+// mode. Terracotta brings its whole palette; another accent its cursor and
+// selection, over a plain palette when the variant does not match.
+func terminalColors(accent string, dark, native bool) map[string]string {
+	if accent == "terracotta" {
+		if dark {
+			return terracottaDarkTerminal
+		}
 		return terracottaTerminal
-	case "blue", "":
-		return nil
+	}
+	out := map[string]string{}
+	if !native {
+		base := plainLightTerminal
+		if dark {
+			base = plainDarkTerminal
+		}
+		for k, v := range base {
+			out[k] = v
+		}
+	} else if accent == "blue" || accent == "" {
+		return nil // the profile as it was
 	}
 	for _, a := range theme.Accents {
-		if a.Name == accent {
-			return map[string]string{
-				"Cursor Color": a.Main.Light, "Cursor Text Color": "#ffffff",
-				"Selection Color": a.Selected.Light, "Badge Color": a.Main.Light,
+		if a.Name == accent || (accent == "" && a.Name == "blue") {
+			main, sel, text := a.Main.Light, a.Selected.Light, "#ffffff"
+			if dark {
+				main, sel, text = a.Main.Dark, a.Selected.Dark, "#1b1d2b"
 			}
+			out["Cursor Color"], out["Cursor Text Color"] = main, text
+			out["Selection Color"], out["Badge Color"] = sel, main
 		}
 	}
-	return nil
+	return out
 }
 
 func itermColor(hex string) map[string]any {
@@ -89,9 +153,9 @@ func itermColor(hex string) map[string]any {
 // settings — colours, and bookokrat's Russian-layout keys; main calls it
 // at start, applySettings after every change.
 func SyncTerminal(c config.Config) error {
-	err := syncTerminalColors(c.UI.Accent, c.UI.TerminalColors)
+	err := syncTerminalColors(c.UI.Accent, c.UI.TerminalColors, c.UI.Appearance)
 	for _, sync := range []func() error{
-		func() error { return syncBookokratTheme(c.UI.Accent, c.UI.TerminalColors) },
+		func() error { return syncBookokratTheme(c.UI.Accent, c.UI.TerminalColors, isDark(c)) },
 		func() error { return syncBookokratKeys(c.Keys.CyrillicLayout) },
 	} {
 		if e := sync(); err == nil {
@@ -103,7 +167,7 @@ func SyncTerminal(c config.Config) error {
 
 // syncTerminalColors writes the accent's colours into the iTerm2 profile.
 // It does nothing without the profile, and writes only on a change.
-func syncTerminalColors(accent string, follow bool) error {
+func syncTerminalColors(accent string, follow bool, appearance string) error {
 	path := itermProfilePath()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -126,14 +190,28 @@ func syncTerminalColors(accent string, follow bool) error {
 	}
 	want := map[string]any{}
 	if follow {
-		for k, v := range terminalColors(accent) {
-			want[k+itermLight] = itermColor(v)
+		// Each mode gets the variant the appearance asks for: auto puts the
+		// light one in light mode and the dark one in dark mode.
+		for _, slot := range []struct {
+			suffix   string
+			dark     bool
+			slotDark bool
+		}{
+			{itermLight, appearance == "dark", false},
+			{itermDark, appearance != "light", true},
+		} {
+			for k, v := range terminalColors(accent, slot.dark, slot.dark == slot.slotDark) {
+				want[k+slot.suffix] = itermColor(v)
+			}
 		}
 	}
-	// The colour keys tuiple manages: every light-mode one of the palette.
+	// The colour keys tuiple manages: every one of the palette, both modes.
 	changed := false
+	var managed []string
 	for k := range terracottaTerminal {
-		key := k + itermLight
+		managed = append(managed, k+itermLight, k+itermDark)
+	}
+	for _, key := range managed {
 		old, had := profile[key]
 		nv, has := want[key]
 		switch {

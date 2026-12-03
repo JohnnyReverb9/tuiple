@@ -12,13 +12,13 @@ import (
 func TestTerminalColorsFollowAccent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nvim-ide.json")
 	t.Setenv("TUIPLE_ITERM_PROFILE", path)
-	if err := syncTerminalColors("terracotta", true); err != nil {
+	if err := syncTerminalColors("terracotta", true, "auto"); err != nil {
 		t.Fatalf("no profile should be a no-op, got %v", err)
 	}
 	original := `{"Profiles":[{"Name":"nvim IDE","Keyboard Map":{"0x64-0x100000":{"Action":10,"Text":"[100;9u"}},"Option Key Sends":2}]}`
 	os.WriteFile(path, []byte(original), 0o644)
 
-	light := func() map[string]any {
+	slot := func(suffix string) map[string]any {
 		t.Helper()
 		var doc struct{ Profiles []map[string]any }
 		raw, _ := os.ReadFile(path)
@@ -30,45 +30,72 @@ func TestTerminalColorsFollowAccent(t *testing.T) {
 		}
 		out := map[string]any{}
 		for k, v := range doc.Profiles[0] {
-			if strings.HasSuffix(k, itermLight) {
+			if strings.HasSuffix(k, suffix) {
 				out[k] = v
 			}
 		}
 		return out
 	}
-
-	syncTerminalColors("terracotta", true)
-	got := light()
-	if len(got) != len(terracottaTerminal) {
-		t.Fatalf("terracotta: %d colours", len(got))
+	red := func(m map[string]any, key string) float64 {
+		return m[key].(map[string]any)["Red Component"].(float64)
 	}
-	bg := got["Background Color (Light)"].(map[string]any)
-	if r := bg["Red Component"].(float64); r < 0.95 || r > 0.96 { // F4 = 244/255
-		t.Fatalf("background %v", bg)
+
+	// auto: the light variant in light mode, the dark one in dark mode.
+	syncTerminalColors("terracotta", true, "auto")
+	light, dark := slot(itermLight), slot(itermDark)
+	if len(light) != len(terracottaTerminal) || len(dark) != len(terracottaDarkTerminal) {
+		t.Fatalf("terracotta: %d light, %d dark colours", len(light), len(dark))
+	}
+	if r := red(light, "Background Color (Light)"); r < 0.95 || r > 0.96 { // F4
+		t.Fatalf("light background %v", r)
+	}
+	if r := red(dark, "Background Color (Dark)"); r < 0.13 || r > 0.14 { // 22
+		t.Fatalf("dark background %v", r)
 	}
 
 	// Writing the same again leaves the file alone.
 	info, _ := os.Stat(path)
 	time.Sleep(10 * time.Millisecond)
-	syncTerminalColors("terracotta", true)
+	syncTerminalColors("terracotta", true, "auto")
 	if again, _ := os.Stat(path); !again.ModTime().Equal(info.ModTime()) {
 		t.Fatal("rewrote an unchanged profile")
 	}
 
-	syncTerminalColors("purple", true)
-	got = light()
-	if _, ok := got["Background Color (Light)"]; ok || len(got) != 4 {
-		t.Fatalf("purple: %v", got)
+	// Another accent: cursor and selection in each mode, no background.
+	syncTerminalColors("purple", true, "auto")
+	light, dark = slot(itermLight), slot(itermDark)
+	if _, ok := light["Background Color (Light)"]; ok || len(light) != 4 || len(dark) != 4 {
+		t.Fatalf("purple: %v / %v", light, dark)
+	}
+
+	// Forced dark: blue keeps dark mode as it was, but light mode needs a
+	// whole dark palette, the profile's own being light.
+	syncTerminalColors("blue", true, "dark")
+	light, dark = slot(itermLight), slot(itermDark)
+	if len(dark) != 0 || red(light, "Background Color (Light)") > 0.2 {
+		t.Fatalf("blue/dark: %d dark colours, light background %v", len(dark), light["Background Color (Light)"])
+	}
+	// Forced light: terracotta's paper in both modes.
+	syncTerminalColors("terracotta", true, "light")
+	if r := red(slot(itermDark), "Background Color (Dark)"); r < 0.95 {
+		t.Fatalf("terracotta/light in dark mode: background %v", r)
 	}
 
 	for _, c := range []struct {
-		accent string
-		follow bool
-	}{{"blue", true}, {"terracotta", false}} {
-		syncTerminalColors("terracotta", true)
-		syncTerminalColors(c.accent, c.follow)
-		if got := light(); len(got) != 0 {
-			t.Fatalf("%s/%v left %d colours", c.accent, c.follow, len(got))
+		accent, appearance string
+		follow             bool
+	}{{"blue", "auto", true}, {"terracotta", "auto", false}} {
+		syncTerminalColors("terracotta", true, "auto")
+		syncTerminalColors(c.accent, c.follow, c.appearance)
+		if n := len(slot(itermLight)) + len(slot(itermDark)); n != 0 {
+			t.Fatalf("%s/%s/%v left %d colours", c.accent, c.appearance, c.follow, n)
 		}
+	}
+	raw, _ := os.ReadFile(path)
+	var a1, a2 any
+	json.Unmarshal(raw, &a1)
+	json.Unmarshal([]byte(original), &a2)
+	if !sameColor(a1, a2) {
+		t.Fatalf("not back to the original:\n%s", raw)
 	}
 }

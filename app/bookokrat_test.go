@@ -14,14 +14,14 @@ func TestBookokratFollowsAccent(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	t.Setenv("TUIPLE_BOOKOKRAT_CONFIG", path)
 	tempConfig(t, func(*config.Config) {}) // keeps the "previous theme" file in a temp dir
-	if err := syncBookokratTheme("terracotta", true); err != nil {
+	if err := syncBookokratTheme("terracotta", true, false); err != nil {
 		t.Fatalf("no config should be a no-op: %v", err)
 	}
 	original := "version: 3\ntheme: \"Moonfly\"\nmargin: 0\n\n# Custom Themes\n# custom_themes:\n#   - scheme: \"Mine\"\n\nnav_panel_width: null\nlookup_command: 'jh'\n"
 	os.WriteFile(path, []byte(original), 0o644)
 	read := func() string { b, _ := os.ReadFile(path); return string(b) }
 
-	syncBookokratTheme("terracotta", true)
+	syncBookokratTheme("terracotta", true, false)
 	got := read()
 	for _, want := range []string{`theme: "Tuiple Terracotta"`, "custom_themes:\n  - scheme: \"Tuiple Terracotta\"", `base00: "F4F1EB"`, `base0E: "A4532F"`, "lookup_command: 'jh'", "# custom_themes:"} {
 		if !strings.Contains(got, want) {
@@ -29,22 +29,27 @@ func TestBookokratFollowsAccent(t *testing.T) {
 		}
 	}
 	// The same again changes nothing; another accent replaces the entry.
-	syncBookokratTheme("terracotta", true)
+	syncBookokratTheme("terracotta", true, false)
 	if read() != got {
 		t.Fatal("a second sync changed the file")
 	}
-	syncBookokratTheme("green", true)
+	syncBookokratTheme("green", true, false)
 	got = read()
 	if strings.Count(got, "scheme:") != 2 || !strings.Contains(got, `theme: "Tuiple Green"`) || strings.Contains(got, "Terracotta") || !strings.Contains(got, `base0D: "15803D"`) {
 		t.Fatalf("green:\n%s", got) // 2: ours plus the commented-out example
 	}
 	// Blue gets its theme too.
-	syncBookokratTheme("blue", true)
+	syncBookokratTheme("blue", true, false)
 	if got = read(); !strings.Contains(got, `theme: "Tuiple Blue"`) || !strings.Contains(got, `base0D: "1D4ED8"`) {
 		t.Fatalf("blue:\n%s", got)
 	}
+	// Dark: the dark twin, under its own name.
+	syncBookokratTheme("terracotta", true, true)
+	if got = read(); !strings.Contains(got, `theme: "Tuiple Terracotta Dark"`) || !strings.Contains(got, `base00: "221D19"`) || strings.Count(got, "Tuiple") != 2 {
+		t.Fatalf("dark:\n%s", got)
+	}
 	// The setting off puts the user's theme back and leaves no trace.
-	syncBookokratTheme("blue", false)
+	syncBookokratTheme("blue", false, false)
 	if read() != original {
 		t.Fatalf("switching off did not restore the original:\n%s", read())
 	}
@@ -52,12 +57,12 @@ func TestBookokratFollowsAccent(t *testing.T) {
 	// Themes of the user's own survive, and so does their block.
 	own := original + "custom_themes:\n  - scheme: \"Mine\"\n    base00: \"000000\"\nversion_tail: 1\n"
 	os.WriteFile(path, []byte(own), 0o644)
-	syncBookokratTheme("terracotta", true)
+	syncBookokratTheme("terracotta", true, false)
 	got = read()
 	if !strings.Contains(got, `scheme: "Mine"`) || !strings.Contains(got, `scheme: "Tuiple Terracotta"`) || strings.Count(got, "\ncustom_themes:") != 1 {
 		t.Fatalf("own themes:\n%s", got)
 	}
-	syncBookokratTheme("terracotta", false)
+	syncBookokratTheme("terracotta", false, false)
 	if read() != own {
 		t.Fatalf("switching off did not restore:\n%s", read())
 	}

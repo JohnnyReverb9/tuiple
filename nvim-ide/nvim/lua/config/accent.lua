@@ -6,8 +6,10 @@
 -- other accent is tokyonight recoloured — its blue, the selection and the
 -- current line take the accent's colours. Blue leaves tokyonight as it is.
 --
--- Changing the accent in tuiple repaints a running Neovim the next time
--- its window gets the focus back.
+-- tuiple's Appearance (light / dark / auto) picks the variant: terracotta
+-- has a dark twin, the others use tokyonight's moon style. Changing the
+-- accent or the appearance in tuiple repaints a running Neovim the next
+-- time its window gets the focus back.
 
 local M = {}
 
@@ -34,6 +36,23 @@ local function config_path()
   return base .. "/tuiple/config.json"
 end
 
+local function read_config()
+  local f = io.open(config_path(), "r")
+  if not f then
+    return {}
+  end
+  local raw = f:read("*a")
+  f:close()
+  local ok, cfg = pcall(vim.json.decode, raw)
+  return ok and type(cfg) == "table" and type(cfg.ui) == "table" and cfg.ui or {}
+end
+
+--- tuiple's Appearance: "light", "dark" or "auto" (the terminal decides).
+function M.appearance()
+  local a = read_config().appearance
+  return (a == "light" or a == "dark") and a or "auto"
+end
+
 --- The accent tuiple is set to ("blue" when unknown).
 function M.current()
   local f = io.open(config_path(), "r")
@@ -54,7 +73,14 @@ local applied
 --- `:colorscheme accent` is itself one.
 function M.apply()
   local accent = M.current()
-  applied = accent
+  local appearance = M.appearance()
+  applied = accent .. "/" .. appearance
+  -- A forced appearance sets 'background' first. Changing it reloads the
+  -- scheme named in g:colors_name, so that is cleared for the moment.
+  if appearance ~= "auto" and vim.o.background ~= appearance then
+    vim.g.colors_name = nil
+    vim.o.background = appearance
+  end
   if accent == "terracotta" then
     vim.cmd.runtime("colors/terracotta.lua")
   else
@@ -84,7 +110,7 @@ function M.setup()
   vim.api.nvim_create_autocmd("FocusGained", {
     group = vim.api.nvim_create_augroup("ide_accent", { clear = true }),
     callback = function()
-      if vim.g.colors_name == "accent" and M.current() ~= applied then
+      if vim.g.colors_name == "accent" and M.current() .. "/" .. M.appearance() ~= applied then
         vim.cmd.colorscheme("accent") -- so ColorScheme listeners repaint too
       end
     end,

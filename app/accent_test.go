@@ -117,3 +117,34 @@ func TestGoToBarKeepsItsBackground(t *testing.T) {
 		}
 	}
 }
+
+// Appearance picks the light or dark variant of every colour; auto leaves
+// it to the terminal.
+func TestAppearanceSetting(t *testing.T) {
+	m := newTestModel(t, project(t))
+	t.Cleanup(func() { lipgloss.SetHasDarkBackground(terminalIsDark()) })
+	m = press(t, m, ",")
+	m.settingsPopup.setTab(tabLayout)
+	for i := 0; i < 20 && m.settingsPopup.currentRow().label != "Appearance"; i++ {
+		m.settingsPopup, _ = m.settingsPopup.Update(tea.KeyMsg{Type: tea.KeyDown})
+	}
+	if m.settingsPopup.currentRow().label != "Appearance" {
+		t.Fatal("no Appearance row")
+	}
+	for _, want := range []struct {
+		mode string
+		dark bool
+	}{{"light", false}, {"dark", true}} {
+		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRight})
+		m = settle(t, next.(Model), cmd)
+		c := config.Get()
+		if c.UI.Appearance != want.mode || lipgloss.HasDarkBackground() != want.dark || isDark(c) != want.dark {
+			t.Fatalf("appearance %q, dark %v; want %s", c.UI.Appearance, lipgloss.HasDarkBackground(), want.mode)
+		}
+	}
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRight}) // back to auto
+	m = settle(t, next.(Model), cmd)
+	if c := config.Get(); c.UI.Appearance != "auto" || isDark(c) != terminalIsDark() {
+		t.Fatalf("auto: %q", c.UI.Appearance)
+	}
+}

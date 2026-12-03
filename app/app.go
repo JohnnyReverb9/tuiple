@@ -1532,6 +1532,7 @@ func (m Model) modalActive() bool {
 func ApplyGlobalConfig(c config.Config) {
 	keys.SetOverrides(c.Keys.Bindings)
 	icons.SetStyle(c.Files.IconStyle)
+	applyAppearance(c)
 	theme.SetAccent(c.UI.Accent)
 	if theme.CurrentAccent() == "blue" {
 		icons.SetFolderColor(nil) // the icons' own blue, as always

@@ -106,7 +106,9 @@ The default colour scheme, `accent`, follows tuiple's accent colour (its
 ported from the Sublime Text Terracotta scheme — clay keywords, ochre strings,
 plum constants, slate functions, umber types on warm paper); every other accent
 is tokyonight with the accent as its blue, selection and current line, and
-blue is tokyonight-day unchanged. Changing the accent in tuiple repaints a
+blue is tokyonight-day unchanged. tuiple's Appearance setting (`ui.appearance`:
+auto / light / dark) picks the variant — terracotta's dark twin, tokyonight's
+moon style — and auto leaves it to the terminal's background. Changing the accent in tuiple repaints a
 running Neovim when its window gets the focus back. `terracotta` can also be
 picked directly as the scheme.
 

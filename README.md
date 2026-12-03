@@ -118,6 +118,12 @@ disk and Trash icons in the sidebar, icons in the tabs of every window. Set
 `files.icon_style` to `simple` for plain symbols if your terminal font has no
 Nerd Font glyphs.
 
+Next to it, **Appearance** — auto (the terminal's background decides), light
+or dark — picks the variant of every colour, here and in the apps below:
+terracotta has a dark twin (warm umber night, paper-coloured text), the other
+accents use tokyonight's moon style in Neovim and dark themes in bookokrat, and
+the iTerm2 profile gets matching colours for macOS's light and dark mode.
+
 The accent colour is a setting too (`,` → Layout → Accent color), with the
 macOS choices — blue, purple, pink, red, orange, yellow, green, graphite — and
 terracotta, a warm clay-on-paper palette that also warms the greys. It colours
@@ -393,6 +399,7 @@ Layout and git
 | `ui.sidebar_width_percent` | 10–40 | Share of the terminal it takes |
 | `ui.preview_width_percent` | 15–60 | Same for the preview |
 | `ui.accent` | `blue` `purple` `pink` `red` `orange` `yellow` `green` `graphite` `terracotta` | Interface accent colour; Neovim's `accent` scheme follows it |
+| `ui.appearance` | `auto` `light` `dark` | Light or dark colours; `auto` follows the terminal's background. Neovim, iTerm2 and bookokrat follow it with the accent |
 | `ui.terminal_colors` | `true` `false` | The iTerm2 "nvim IDE" profile and bookokrat follow the accent too: terracotta's whole palette, the other accents' cursor and selection (bookokrat: a light theme in the accent); off puts back what was there |
 | `git.enabled` | `true` `false` | Status markers, branch, `Ctrl+G`, `b`. Off means no background git calls at all |
 | `git.poll_seconds` | 1–60 | How often `git status` is re-checked — raise it in huge repositories |
