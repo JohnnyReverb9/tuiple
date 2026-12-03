@@ -3,8 +3,10 @@ package app
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/JohnnyReverb9/tuiple/config"
@@ -15,10 +17,10 @@ import (
 // bookokrat, the PDF and e-book reader tuiple opens, follows the accent
 // too (with ui.terminal_colors): tuiple keeps a base16 theme of its own in
 // bookokrat's config.yaml — custom_themes, an entry named "Tuiple …" — and
-// points `theme:` at it. Terracotta is its paper-and-clay palette; the
-// other accents a light palette with the accent for keywords and links.
-// Blue, or the setting off, puts back the theme that was chosen before,
-// remembered next to tuiple's config.
+// points `theme:` at it. Terracotta is its paper-and-clay palette; every
+// other accent, blue included, a light palette with the accent for
+// keywords, links and the selection. With the setting off, the theme that
+// was chosen before comes back, remembered next to tuiple's config.
 
 const bookokratPrefix = "Tuiple "
 
@@ -59,7 +61,7 @@ func bookokratPalette(accent string) []string {
 
 func bookokratThemeName(accent string) string {
 	if accent == "" {
-		return bookokratPrefix + "Blue"
+		accent = "blue"
 	}
 	return bookokratPrefix + strings.ToUpper(accent[:1]) + accent[1:]
 }
@@ -92,7 +94,7 @@ func syncBookokratTheme(accent string, follow bool) error {
 		return err
 	}
 	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
-	managed := follow && accent != "" && accent != "blue"
+	managed := follow
 
 	lines, start, end := removeOurThemes(lines)
 	if managed {
@@ -208,4 +210,175 @@ func removeOurThemes(lines []string) (out []string, start, end int) {
 	}
 	out = append(out, lines[end:]...)
 	return out, -1, -1
+}
+
+// ── Russian layout ───────────────────────────────────────────────────
+//
+// bookokrat matches the characters a key types, so on the Russian layout
+// its shortcuts go dead — Space+g arrives as Space+п. With tuiple's
+// Cyrillic-layout setting on, tuiple writes the Russian twin of every
+// binding (bookokrat's defaults, with the user's own overrides applied)
+// into a generated block of bookokrat's keybindings.toml, and keeps it
+// current as bookokrat or those overrides change.
+
+const (
+	bookokratKeysBegin = "# >>> tuiple: Russian layout (generated; edit the bindings above it instead) >>>"
+	bookokratKeysEnd   = "# <<< tuiple: Russian layout <<<"
+)
+
+// bookokratKeysPath is bookokrat's keybindings; $TUIPLE_BOOKOKRAT_KEYS
+// points elsewhere (the tests do).
+func bookokratKeysPath() string {
+	if p := os.Getenv("TUIPLE_BOOKOKRAT_KEYS"); p != "" {
+		return p
+	}
+	return filepath.Join(filesystem.HomeDir(), ".config", "bookokrat", "keybindings.toml")
+}
+
+// bookokratDefaultBindings asks bookokrat for its default bindings; a
+// variable, so the tests need no bookokrat.
+var bookokratDefaultBindings = func() (string, error) {
+	if _, err := exec.LookPath("bookokrat"); err != nil {
+		return "", err
+	}
+	out, err := exec.Command("bookokrat", "--print-default-keybindings").Output()
+	return string(out), err
+}
+
+// bookokratBinding matches a dotted binding line: context."keys" = "action".
+var bookokratBinding = regexp.MustCompile(`^\s*([\w.]+)\."((?:[^"\\]|\\.)*)"\s*=\s*"([^"]*)"`)
+
+// latinToCyrillic is the Russian character on each key, the reverse of
+// cyrillicToLatin — without keys whose Russian character is itself ASCII
+// ("/" types "."), which would collide with real bindings.
+var latinToCyrillic = func() map[rune]rune {
+	m := map[rune]rune{}
+	for cyr, lat := range cyrillicToLatin {
+		if cyr > 127 {
+			m[lat] = cyr
+		}
+	}
+	return m
+}()
+
+// russianKeys is the key notation with every character the Russian layout
+// types differently replaced; ok is false when nothing changes. Named
+// keys and Ctrl / Alt / Shift chords (<C-d>, <Tab>) are left as they are,
+// except <lt> and <gt>, which are characters too.
+func russianKeys(keys string) (string, bool) {
+	var b strings.Builder
+	changed := false
+	for i := 0; i < len(keys); {
+		if keys[i] == '<' {
+			j := strings.IndexByte(keys[i:], '>')
+			if j > 0 {
+				tok := keys[i : i+j+1]
+				lat := map[string]rune{"<lt>": '<', "<gt>": '>'}[strings.ToLower(tok)]
+				if cyr, ok := latinToCyrillic[lat]; ok && lat != 0 {
+					b.WriteRune(cyr)
+					changed = true
+				} else {
+					b.WriteString(tok)
+				}
+				i += j + 1
+				continue
+			}
+		}
+		r, size := rune(keys[i]), 1
+		if cyr, ok := latinToCyrillic[r]; ok {
+			b.WriteRune(cyr)
+			changed = true
+		} else {
+			b.WriteRune(r)
+		}
+		i += size
+	}
+	return b.String(), changed
+}
+
+// bookokratRussianBlock builds the generated bindings from bookokrat's
+// defaults and the user's own lines (everything outside the block).
+func bookokratRussianBlock(defaults string, own []string) []string {
+	type binding struct{ ctx, keys, action string }
+	var order []string
+	final := map[string]binding{}
+	add := func(line string) {
+		m := bookokratBinding.FindStringSubmatch(line)
+		if m == nil {
+			return
+		}
+		keys := strings.ReplaceAll(m[2], `\"`, `"`)
+		id := m[1] + "\x00" + keys
+		if _, seen := final[id]; !seen {
+			order = append(order, id)
+		}
+		final[id] = binding{m[1], keys, m[3]}
+	}
+	for _, l := range strings.Split(defaults, "\n") {
+		add(l)
+	}
+	for _, l := range own {
+		add(l) // the user's overrides win
+	}
+	out := []string{bookokratKeysBegin}
+	for _, id := range order {
+		bd := final[id]
+		ru, ok := russianKeys(bd.keys)
+		if !ok || bd.action == "nop" {
+			continue
+		}
+		if _, taken := final[bd.ctx+"\x00"+ru]; taken {
+			continue // bound already, by bookokrat or the user
+		}
+		out = append(out, fmt.Sprintf("%s.%s = %q", bd.ctx, strconv.Quote(ru), bd.action))
+	}
+	return append(out, bookokratKeysEnd)
+}
+
+// syncBookokratKeys writes (or, with the setting off, removes) the
+// generated Russian-layout block. Nothing happens without bookokrat.
+func syncBookokratKeys(enabled bool) error {
+	path := bookokratKeysPath()
+	raw, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	var own []string
+	inBlock := false
+	for _, l := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+		switch {
+		case l == bookokratKeysBegin:
+			inBlock = true
+		case l == bookokratKeysEnd:
+			inBlock = false
+		case !inBlock:
+			own = append(own, l)
+		}
+	}
+	for len(own) > 0 && strings.TrimSpace(own[len(own)-1]) == "" {
+		own = own[:len(own)-1]
+	}
+	lines := own
+	if enabled {
+		defaults, err := bookokratDefaultBindings()
+		if err != nil {
+			return nil // no bookokrat: nothing to do
+		}
+		lines = append(append(append([]string(nil), own...), ""), bookokratRussianBlock(defaults, own)...)
+	}
+	out := strings.Join(lines, "\n") + "\n"
+	if len(lines) == 0 || (len(lines) == 1 && lines[0] == "") {
+		out = ""
+	}
+	if out == string(raw) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(out), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }

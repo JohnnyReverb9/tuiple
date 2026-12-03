@@ -129,8 +129,11 @@ iTerm2 profile installed, tuiple writes the accent's colours into it — the
 paper background for terracotta, the cursor and selection for the others, the
 profile's own for blue — and open windows repaint at once ("Terminal follows
 accent", on by default). bookokrat, the PDF and e-book reader, gets a matching
-theme in its `config.yaml` (an entry named "Tuiple …"); blue brings back the
-theme you had.
+theme in its `config.yaml` (an entry named "Tuiple …", blue included); turning
+the setting off brings back the theme you had. With the Cyrillic-layout setting
+on, bookokrat's shortcuts also work on the Russian layout: tuiple writes the
+Russian twin of every binding (Space+п for Space+g, д for l…) into a generated
+block of its `keybindings.toml` and keeps it current.
 
 Finder tags show as coloured dots after a name and in the preview; `#` sets
 them on the marked files (a digit or a click toggles one), written straight
@@ -390,11 +393,11 @@ Layout and git
 | `ui.sidebar_width_percent` | 10–40 | Share of the terminal it takes |
 | `ui.preview_width_percent` | 15–60 | Same for the preview |
 | `ui.accent` | `blue` `purple` `pink` `red` `orange` `yellow` `green` `graphite` `terracotta` | Interface accent colour; Neovim's `accent` scheme follows it |
-| `ui.terminal_colors` | `true` `false` | The iTerm2 "nvim IDE" profile and bookokrat follow the accent too: terracotta's whole palette, the other accents' cursor and selection (bookokrat: a light theme in the accent); blue puts back what was there |
+| `ui.terminal_colors` | `true` `false` | The iTerm2 "nvim IDE" profile and bookokrat follow the accent too: terracotta's whole palette, the other accents' cursor and selection (bookokrat: a light theme in the accent); off puts back what was there |
 | `git.enabled` | `true` `false` | Status markers, branch, `Ctrl+G`, `b`. Off means no background git calls at all |
 | `git.poll_seconds` | 1–60 | How often `git status` is re-checked — raise it in huge repositories |
 | `git.auto_fetch_minutes` | 0–120 | Fetch the open repository's remotes in the background this often (`0` = off); skipped while you are away, while a push or pull runs, or when anything fetched it recently |
-| `keys.cyrillic_layout` | `true` `false` | Cyrillic keystrokes act as the QWERTY key in the same position |
+| `keys.cyrillic_layout` | `true` `false` | Cyrillic keystrokes act as the QWERTY key in the same position — in tuiple, and in bookokrat through generated bindings |
 
 Rebinding
 

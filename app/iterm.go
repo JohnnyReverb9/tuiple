@@ -85,12 +85,18 @@ func itermColor(hex string) map[string]any {
 	}
 }
 
-// SyncTerminal brings the terminal's colours in line with the settings;
-// main calls it at start, applySettings after every change.
+// SyncTerminal brings the terminal and bookokrat in line with the
+// settings — colours, and bookokrat's Russian-layout keys; main calls it
+// at start, applySettings after every change.
 func SyncTerminal(c config.Config) error {
 	err := syncTerminalColors(c.UI.Accent, c.UI.TerminalColors)
-	if berr := syncBookokratTheme(c.UI.Accent, c.UI.TerminalColors); err == nil {
-		err = berr
+	for _, sync := range []func() error{
+		func() error { return syncBookokratTheme(c.UI.Accent, c.UI.TerminalColors) },
+		func() error { return syncBookokratKeys(c.Keys.CyrillicLayout) },
+	} {
+		if e := sync(); err == nil {
+			err = e
+		}
 	}
 	return err
 }
