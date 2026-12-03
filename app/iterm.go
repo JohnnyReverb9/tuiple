@@ -88,7 +88,11 @@ func itermColor(hex string) map[string]any {
 // SyncTerminal brings the terminal's colours in line with the settings;
 // main calls it at start, applySettings after every change.
 func SyncTerminal(c config.Config) error {
-	return syncTerminalColors(c.UI.Accent, c.UI.TerminalColors)
+	err := syncTerminalColors(c.UI.Accent, c.UI.TerminalColors)
+	if berr := syncBookokratTheme(c.UI.Accent, c.UI.TerminalColors); err == nil {
+		err = berr
+	}
+	return err
 }
 
 // syncTerminalColors writes the accent's colours into the iTerm2 profile.
@@ -157,7 +161,7 @@ func sameColor(a, b any) bool {
 
 func terminalColorsDesc() string {
 	if !itermProfileExists() {
-		return "needs the \"nvim IDE\" iTerm2 profile (nvim-ide/install.sh)"
+		return "bookokrat's theme; the terminal too with the \"nvim IDE\" iTerm2 profile (nvim-ide/install.sh)"
 	}
-	return "iTerm2's \"nvim IDE\" profile: terracotta's paper background, or the accent's cursor and selection"
+	return "iTerm2's \"nvim IDE\" profile and bookokrat's theme: terracotta's paper, or the accent's colours"
 }

@@ -22,6 +22,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("TUIPLE_CONFIG", filepath.Join(dir, "config.json"))
 	// Never the real iTerm2 profile.
 	os.Setenv("TUIPLE_ITERM_PROFILE", filepath.Join(dir, "iterm-profile.json"))
+	os.Setenv("TUIPLE_BOOKOKRAT_CONFIG", filepath.Join(dir, "bookokrat.yaml"))
 	_ = config.Load()
 
 	code := m.Run()

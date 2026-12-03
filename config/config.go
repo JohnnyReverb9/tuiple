@@ -122,7 +122,7 @@ type UIConfig struct {
 	// scheme follows it.
 	Accent string `json:"accent"`
 	// TerminalColors writes the accent's colours into the iTerm2 profile
-	// of nvim-ide, so the terminal follows the accent too.
+	// of nvim-ide and into bookokrat's theme, so they follow the accent too.
 	TerminalColors bool `json:"terminal_colors"`
 }
 

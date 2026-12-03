@@ -485,7 +485,6 @@ func (h SettingsPopup) rows() []settingRow {
 				value: func(c config.Config) string { return onOff(c.UI.TerminalColors) },
 				step:  func(c *config.Config, _ int) { c.UI.TerminalColors = !c.UI.TerminalColors },
 				reset: func(c *config.Config) { c.UI.TerminalColors = def.UI.TerminalColors },
-				muted: !itermProfileExists(),
 			},
 			{kind: settingInfo, label: "", desc: ""},
 			{kind: settingInfo, label: "Tab skips panels that are switched off."},
