@@ -15,6 +15,12 @@ vim.g.ai_cmp = false -- no AI provider: Tab belongs to regular completion
 vim.g.autoformat = true
 vim.g.lazyvim_prettier_needs_config = true -- prettier only where the project uses it
 
+-- Vim's SQL filetype plugin takes over the arrow keys in insert mode for
+-- its own omni completion (sqlcomplete#DrillIntoTable and friends), which
+-- fails in Neovim with E117 — the arrows stop moving the cursor. Completion
+-- here comes from the language server instead.
+vim.g.omni_sql_no_default_maps = 1
+
 local opt = vim.opt
 
 -- Indentation (settings): the default for new files. An existing file keeps
