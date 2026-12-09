@@ -459,7 +459,7 @@ func (h HistoryPopup) renderTitleBar() string {
 	title := lipgloss.NewStyle().
 		Foreground(theme.AccentBlue).Bold(true).Render(" History")
 
-	activeStyle := lipgloss.NewStyle().Foreground(theme.AccentGreen).Bold(true).Underline(true)
+	activeStyle := lipgloss.NewStyle().Foreground(theme.AccentCyan).Bold(true).Underline(true)
 	inactiveStyle := lipgloss.NewStyle().Foreground(theme.FgDimColor)
 	tab := func(label string, t HistoryTab) string {
 		if h.tab == t {

@@ -197,7 +197,7 @@ func (d disk) total() (size int64, pending int) {
 
 func (d disk) view(w, h int) []string {
 	total, pending := d.total()
-	head := fmt.Sprintf(" %s  —  %s", d.path, filesystem.FormatSize(total))
+	head := fmt.Sprintf(" %s  —  %s", filesystem.ShortenPath(d.path), filesystem.FormatSize(total))
 	if pending > 0 {
 		head += fmt.Sprintf("  (updating %d…)", pending)
 	}

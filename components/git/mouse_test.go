@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 func clickAt(x, y int) tea.MouseMsg {
@@ -107,4 +108,24 @@ func tabX(labels []string, i, x0 int) int {
 		pos += lipgloss.Width(labels[j]) + 3
 	}
 	return pos + 1
+}
+
+// The commit message box takes the theme's colours, focused or not.
+func TestCommitMessageThemed(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	var m Model
+	m.commit = newCommitTab()
+	for _, focus := range []bool{false, true} {
+		if focus {
+			m.commit.message.Focus()
+		}
+		view := m.renderCommitMessage(60)
+		if strings.Contains(view, "38;5;") || strings.Contains(view, "48;5;") {
+			t.Fatalf("focus %v: fixed ANSI colours left: %q", focus, view)
+		}
+		if !strings.Contains(view, "│") {
+			t.Fatalf("focus %v: no prompt bar", focus)
+		}
+	}
 }

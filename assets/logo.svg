@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Tuiple">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C0693F"/>
+      <stop offset="1" stop-color="#8E4526"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBF9F5"/>
+      <stop offset="1" stop-color="#EFEAE1"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#5A2A14" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <!-- The tile: a macOS-style rounded square in clay -->
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#tile)"/>
+  <rect x="12.5" y="12.5" width="231" height="231" rx="53.5" fill="none" stroke="#ffffff" stroke-opacity="0.18"/>
+  <!-- A window of warm paper with the three panels -->
+  <g filter="url(#soft)">
+    <rect x="44" y="58" width="168" height="140" rx="16" fill="url(#paper)"/>
+  </g>
+  <!-- title bar dots -->
+  <circle cx="62" cy="75" r="4.5" fill="#E07A5F"/>
+  <circle cx="76" cy="75" r="4.5" fill="#E0B25F"/>
+  <circle cx="90" cy="75" r="4.5" fill="#8DB06A"/>
+  <!-- sidebar -->
+  <rect x="56" y="90" width="32" height="96" rx="6" fill="#E6DCCD"/>
+  <rect x="62" y="99" width="20" height="5" rx="2.5" fill="#B9A992"/>
+  <rect x="62" y="111" width="16" height="5" rx="2.5" fill="#B9A992"/>
+  <rect x="62" y="123" width="18" height="5" rx="2.5" fill="#B9A992"/>
+  <!-- file list with the cursor bar -->
+  <rect x="96" y="99" width="54" height="5" rx="2.5" fill="#C7B9A5"/>
+  <rect x="94" y="110" width="60" height="13" rx="4" fill="#E6C9B8"/>
+  <rect x="100" y="114" width="40" height="5" rx="2.5" fill="#A4532F"/>
+  <rect x="96" y="131" width="46" height="5" rx="2.5" fill="#C7B9A5"/>
+  <rect x="96" y="143" width="52" height="5" rx="2.5" fill="#C7B9A5"/>
+  <rect x="96" y="155" width="38" height="5" rx="2.5" fill="#C7B9A5"/>
+  <!-- preview -->
+  <rect x="160" y="90" width="42" height="96" rx="6" fill="#F3EDE4" stroke="#E2D8C9"/>
+  <rect x="166" y="99" width="28" height="4" rx="2" fill="#2C5367" fill-opacity="0.75"/>
+  <rect x="166" y="109" width="22" height="4" rx="2" fill="#7A5418" fill-opacity="0.7"/>
+  <rect x="166" y="119" width="30" height="4" rx="2" fill="#7B3A60" fill-opacity="0.6"/>
+  <rect x="166" y="129" width="18" height="4" rx="2" fill="#A4532F" fill-opacity="0.75"/>
+  <rect x="166" y="139" width="26" height="4" rx="2" fill="#4A6134" fill-opacity="0.7"/>
+</svg>

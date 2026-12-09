@@ -684,7 +684,7 @@ func (m Model) renderCommitDiff(w, h int) string {
 }
 
 func (m Model) renderCommitMessage(w int) string {
-	titleStyle := lipgloss.NewStyle().Foreground(theme.AccentYellow).Bold(true)
+	titleStyle := lipgloss.NewStyle().Foreground(theme.AccentCyan).Bold(true)
 	// In amend mode the title says so, in a different colour: this is
 	// the one state where Ctrl+S rewrites a commit instead of adding one.
 	name, action := " Message", "commit"
@@ -698,7 +698,38 @@ func (m Model) renderCommitMessage(w int) string {
 	} else if m.commit.amend {
 		title += lipgloss.NewStyle().Foreground(theme.FgDimColor).Render("  i edit · Ctrl+S amend · Ctrl+A cancel")
 	}
-	return lipgloss.JoinVertical(lipgloss.Left, title, m.commit.message.View())
+	return lipgloss.JoinVertical(lipgloss.Left, title, themedTextarea(m.commit.message).View())
+}
+
+// themedTextarea draws the message box in the theme's colours — set at
+// every draw, so a change of accent or appearance shows at once. The
+// textarea's own defaults (a grey bar, a white current line) are fixed
+// ANSI colours that match nothing else on screen.
+func themedTextarea(ta textarea.Model) textarea.Model {
+	focused := textarea.Style{
+		Prompt:      lipgloss.NewStyle().Foreground(theme.AccentCyan),
+		Text:        lipgloss.NewStyle().Foreground(theme.FgColor),
+		CursorLine:  lipgloss.NewStyle().Background(theme.BgHighlight).Foreground(theme.FgColor),
+		Placeholder: lipgloss.NewStyle().Foreground(theme.FgMutedColor),
+		EndOfBuffer: lipgloss.NewStyle().Foreground(theme.FgMutedColor),
+	}
+	blurred := textarea.Style{
+		Prompt:      lipgloss.NewStyle().Foreground(theme.SeparatorColor),
+		Text:        lipgloss.NewStyle().Foreground(theme.FgDimColor),
+		Placeholder: lipgloss.NewStyle().Foreground(theme.FgMutedColor),
+		EndOfBuffer: lipgloss.NewStyle().Foreground(theme.FgMutedColor),
+	}
+	ta.FocusedStyle, ta.BlurredStyle = focused, blurred
+	ta.Cursor.Style = lipgloss.NewStyle().Foreground(theme.AccentCyan)
+	// The textarea draws through a pointer to one of the two styles, set
+	// when it gains or loses focus — pointing into the model it was set
+	// on, not this copy. Setting the focus again points it here.
+	if ta.Focused() {
+		ta.Focus()
+	} else {
+		ta.Blur()
+	}
+	return ta
 }
 
 func (m Model) renderCommitStatus(w int) string {
@@ -713,7 +744,7 @@ func (m Model) renderCommitStatus(w int) string {
 			label = " Stash message: "
 		}
 		return lipgloss.NewStyle().
-			Foreground(theme.AccentYellow).
+			Foreground(theme.AccentCyan).
 			Bold(true).
 			Width(w).
 			Render(label + m.commit.input.View() + theme.Dim.Render("    Enter to confirm · Esc to cancel"))

@@ -220,7 +220,7 @@ func (m Model) View() string {
 
 	box := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(theme.AccentGreen).
+		BorderForeground(theme.AccentCyan). // the accent's frame colour, as every window
 		Width(w + 2).
 		Render(lipgloss.JoinVertical(lipgloss.Left, header, tabs, body, footer))
 
@@ -231,7 +231,7 @@ func (m Model) View() string {
 
 func (m Model) renderHeader(w int) string {
 	headerStyle := lipgloss.NewStyle().
-		Background(theme.AccentGreen).
+		Background(theme.AccentCyan).
 		Foreground(theme.BgColor).
 		Bold(true).
 		Width(w)
@@ -255,7 +255,7 @@ func (m Model) renderHeader(w int) string {
 
 func (m Model) renderTabs(w int) string {
 	activeStyle := lipgloss.NewStyle().
-		Foreground(theme.AccentGreen).
+		Foreground(theme.AccentCyan).
 		Bold(true).
 		Underline(true)
 	inactiveStyle := lipgloss.NewStyle().

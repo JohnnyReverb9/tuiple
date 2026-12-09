@@ -912,7 +912,7 @@ func (h SettingsPopup) renderTitleBar() string {
 	title := lipgloss.NewStyle().
 		Foreground(theme.AccentCyan).Bold(true).Render(" Settings")
 
-	activeStyle := lipgloss.NewStyle().Foreground(theme.AccentGreen).Bold(true).Underline(true)
+	activeStyle := lipgloss.NewStyle().Foreground(theme.AccentCyan).Bold(true).Underline(true)
 	inactiveStyle := lipgloss.NewStyle().Foreground(theme.FgDimColor)
 	dimDot := theme.Dim.Render("·")
 

@@ -1,15 +1,97 @@
-# Tuiple
+<h1 align="center">Tuiple</h1>
 
-A three-panel file manager for the terminal, written in Go and built on
-[Bubble Tea](https://github.com/charmbracelet/bubbletea). Sidebar, file list,
-preview — it looks like a file manager, it opens instantly, and it stays out of
-the way.
+<p align="center">
+  <img src="assets/logo.svg" width="128" alt="Tuiple logo" />
+</p>
 
-![Tuiple](./assets/preview.png)
+<p align="center">
+  A three-panel file manager for the terminal, written in Go and built on
+  <a href="https://github.com/charmbracelet/bubbletea">Bubble Tea</a>. Sidebar, file list,
+  preview — it looks like a file manager, it opens instantly, and it stays out of
+  the way.
+</p>
 
-It is macOS-first on purpose: previews go through Quick Look, audio through
-`afplay`, deletion through Finder's Trash. Think of it as a Finder that lives in
-the terminal.
+<p align="center"><img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-A4532F" />&nbsp;<img alt="Go" src="https://img.shields.io/github/go-mod/go-version/JohnnyReverb9/tuiple?color=2C5367" />&nbsp;<img alt="License" src="https://img.shields.io/badge/license-MIT-4A6134" />&nbsp;<img alt="Latest release" src="https://img.shields.io/github/v/release/JohnnyReverb9/tuiple?color=7A5418" />&nbsp;<img alt="Built with Bubble Tea" src="https://img.shields.io/badge/built%20with-Bubble%20Tea-7B3A60" /></p>
+
+---
+
+<p align="center">
+  <img src="assets/preview.png" width="860" alt="Tuiple in the terracotta accent: tabs, sidebar, a git-aware file list with Finder tags, and a code preview" />
+</p>
+
+> It is macOS-first on purpose: previews go through Quick Look, audio through
+> `afplay`, deletion through Finder's Trash. Think of it as a Finder that lives in
+> the terminal.
+
+## Install
+
+Go 1.21+.
+
+```bash
+go install github.com/JohnnyReverb9/tuiple@latest
+```
+
+Or from a clone, which also gets you the Makefile:
+
+```bash
+git clone https://github.com/JohnnyReverb9/tuiple.git
+cd tuiple
+mv Makefile_ex Makefile     # the tracked copy; your own Makefile stays local
+make install                # builds to ~/.local/bin/tuiple
+```
+
+`make` alone builds `./tuiple` in place; `make install BIN=/usr/local/bin/tuiple`
+puts it somewhere else. Then run `tuiple` or `tuiple /some/path`.
+
+## Screenshots
+
+<p align="center">
+  <em>The same, after dark — Appearance set to dark, terracotta's warm night:</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/dark.png" width="820" alt="Tuiple in dark terracotta" />
+</p>
+
+<p align="center">
+  <em>Git, without leaving the files — <code>Ctrl+G</code> to stage, diff and commit:</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/git.png" width="820" alt="Git panel: changes, diff and the commit message" />
+</p>
+
+<p align="center">
+  <em>Branches like the JetBrains popup — <code>b</code>, with feature/ folders and recent branches first:</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/branches.png" width="820" alt="Branches popup with folded feature branches" />
+</p>
+
+<p align="center">
+  <em>What takes the space — <code>M</code> → Disk, measured in the background:</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/disk.png" width="820" alt="System window, Disk page: folder sizes biggest first" />
+</p>
+
+<p align="center">
+  <em>Settings, accent colours and appearance — <code>,</code>:</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/settings.png" width="820" alt="Settings, Layout tab: accent colour, appearance" />
+</p>
+
+<p align="center">
+  <em>Every shortcut, searchable — <code>?</code> then <code>/</code>:</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/help.png" width="820" alt="Keyboard shortcuts screen with a search for tab" />
+</p>
 
 ## What it does
 
@@ -168,26 +250,6 @@ Shortcuts keep working on a Cyrillic keyboard layout — `ф` acts as `a`, `Ж` 
 `:` — while typing (rename, search, commit messages) is never translated. Every
 binding can be changed from the settings file, and the help screen always shows
 what is actually in force.
-
-## Install
-
-Go 1.21+.
-
-```bash
-go install github.com/JohnnyReverb9/tuiple@latest
-```
-
-Or from a clone, which also gets you the Makefile:
-
-```bash
-git clone https://github.com/JohnnyReverb9/tuiple.git
-cd tuiple
-mv Makefile_ex Makefile     # the tracked copy; your own Makefile stays local
-make install                # builds to ~/.local/bin/tuiple
-```
-
-`make` alone builds `./tuiple` in place; `make install BIN=/usr/local/bin/tuiple`
-puts it somewhere else. Then run `tuiple` or `tuiple /some/path`.
 
 ## Keys
 
