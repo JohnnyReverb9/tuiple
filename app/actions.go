@@ -38,13 +38,12 @@ import (
 func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) {
 	switch action {
 	case keys.Quit:
-		if m.watcher != nil {
-			m.watcher.Close()
+		if len(m.tasks.Running()) > 0 {
+			m.dialogMode = DialogQuit
+			return m, nil, true
 		}
-		CleanupPendingDeletes()
-		m.writeExitCwd()
-		m.saveSession()
-		return m, tea.Quit, true
+		next, cmd := m.quit()
+		return next, cmd, true
 
 	case keys.SeekBack:
 		return m.seek(-5)
@@ -254,8 +253,9 @@ func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) 
 			m.statusMsg = "Error: " + err.Error()
 		} else {
 			m.statusMsg = status
-			cmds = append(cmds, m.listCmd(filelist.RefreshListMsg{}))
 		}
+		// After a failure too: part of the action may have gone through.
+		cmds = append(cmds, m.listCmd(filelist.RefreshListMsg{}))
 		if ActiveDeletesCount() > 0 && !m.deletesTicking {
 			m.deletesTicking = true
 			cmds = append(cmds, deleteTick())

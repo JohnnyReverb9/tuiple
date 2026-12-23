@@ -62,6 +62,25 @@ func MoveToTrash(src string) (string, error) {
 	return moveToTrashDir(src)
 }
 
+// Discard puts path in the Trash on tuiple's own initiative — undoing a
+// copy, replacing a file on paste — and returns where it went. Nobody
+// asked for a deletion there, so whatever the delete setting says the
+// file stays recoverable. A rename into the Trash is tried first: it is
+// instant, where asking Finder takes a moment per file.
+func Discard(path string) (string, error) {
+	defer ForgetTrashCount()
+	if _, err := os.Lstat(path); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(TrashDir(), 0700); err == nil {
+		dst := uniqueTrashPath(TrashDir(), filepath.Base(path))
+		if os.Rename(path, dst) == nil {
+			return dst, nil
+		}
+	}
+	return MoveToTrash(path)
+}
+
 // moveToTrashDir is the Finder-less fallback: a plain move into
 // ~/.Trash, with a numeric suffix when the name is already taken.
 func moveToTrashDir(src string) (string, error) {
@@ -191,18 +210,26 @@ func restoreFromTrash(trashPath, dst string,
 		return nil
 	}
 
+	if !exists(trashPath) {
+		return fmt.Errorf("%s is no longer in the Trash: %w", filepath.Base(trashPath), os.ErrNotExist)
+	}
+	// Something new took the name: that file is not ours to replace.
+	if exists(dst) {
+		return fmt.Errorf("%s: %w", filepath.Base(dst), os.ErrExist)
+	}
+
 	if err := Move(trashPath, dst); err == nil {
 		return nil
 	}
 
+	// Finder keeps the item's name in the Trash, so that name has to be
+	// free too — otherwise the file found there afterwards is not ours.
 	destDir := filepath.Dir(dst)
-	if err := finder(trashPath, destDir); err == nil {
-		// Finder keeps the item name; when it collided it may have been
-		// renamed, so only report success if the file really is there.
-		landed := filepath.Join(destDir, filepath.Base(trashPath))
-		if exists(landed) {
+	landed := filepath.Join(destDir, filepath.Base(trashPath))
+	if !exists(landed) {
+		if err := finder(trashPath, destDir); err == nil && exists(landed) {
 			if landed != dst {
-				return Move(landed, dst)
+				return MoveNew(landed, dst)
 			}
 			return nil
 		}

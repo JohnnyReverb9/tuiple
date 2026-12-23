@@ -154,7 +154,7 @@ func applyRenamePlan(steps []renameStep) ([]HistoryItem, error) {
 	var items []HistoryItem
 	for i, st := range steps {
 		info, statErr := os.Lstat(temps[i])
-		if err := filesystem.Move(temps[i], st.dst); err != nil {
+		if err := filesystem.MoveNew(temps[i], st.dst); err != nil {
 			// Put back what is still parked, including this one, then
 			// report. Names already renamed stay renamed and are on the
 			// returned item list, so undo can reach them.
@@ -219,11 +219,16 @@ func (m Model) finishBulkRename(msg bulkRenameDoneMsg) (tea.Model, tea.Cmd) {
 // rename; a batch goes through applyRenamePlan's two passes, because a
 // batch can permute names among themselves — undoing a bulk rename that
 // swapped two files is exactly that case, and moving straight through
-// would have the first rename destroy the second one's source.
-func moveAll(steps []renameStep) error {
+// would have the first rename destroy the second one's source. A name
+// that is taken by anything else is never replaced. It returns how many
+// steps, from the first, were carried out.
+func moveAll(steps []renameStep) (int, error) {
 	if len(steps) == 1 {
-		return filesystem.Move(steps[0].src, steps[0].dst)
+		if err := filesystem.MoveNew(steps[0].src, steps[0].dst); err != nil {
+			return 0, err
+		}
+		return 1, nil
 	}
-	_, err := applyRenamePlan(steps)
-	return err
+	items, err := applyRenamePlan(steps)
+	return len(items), err
 }

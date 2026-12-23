@@ -2,6 +2,7 @@ package filesystem
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -70,6 +71,23 @@ func CopyFile(src, dst string) error {
 // plain rename fails with "cross-device link").
 func Move(src, dst string) error {
 	return MoveTree(context.Background(), src, dst, nil)
+}
+
+// MoveNew is Move that never replaces anything: when dst is taken it
+// fails with os.ErrExist and leaves both files alone. Changing only the
+// case of a name is allowed — on a case-insensitive volume the "taken"
+// name is then the file itself.
+func MoveNew(src, dst string) error {
+	if there, err := os.Lstat(dst); err == nil {
+		self, err := os.Lstat(src)
+		if err != nil {
+			return err
+		}
+		if !os.SameFile(self, there) {
+			return fmt.Errorf("%s: %w", filepath.Base(dst), os.ErrExist)
+		}
+	}
+	return Move(src, dst)
 }
 
 // Remove deletes a file or directory path.

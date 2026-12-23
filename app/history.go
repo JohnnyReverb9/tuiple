@@ -1,9 +1,6 @@
 package app
 
 import (
-	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -27,6 +24,12 @@ type HistoryItem struct {
 	Src   string
 	Dst   string
 	IsDir bool
+	// Trashed is where undo put a created or copied file that had
+	// something in it; redo brings it back from there.
+	Trashed string `json:",omitempty"`
+	// Replaced is where the file that Dst overwrote went (the paste
+	// policy "overwrite"); undo puts it back.
+	Replaced string `json:",omitempty"`
 }
 
 type HistoryEvent struct {
@@ -103,30 +106,32 @@ func DeleteEntry(src string, isDir bool) (string, error) {
 // sight next to itself and purged once the countdown expires.
 func SoftDeletePath(src string) (string, error) {
 	dir := filepath.Dir(src)
-	base := filepath.Base(src)
-	trashName := fmt.Sprintf(".%s.tuiple_trash_%d", base, time.Now().UnixNano())
-	trashPath := filepath.Join(dir, trashName)
-
-	err := filesystem.Move(src, trashPath)
-	if err != nil {
-		return "", err
-	}
+	now := time.Now()
+	trashPath := filepath.Join(dir, filesystem.SoftDeleteName(filepath.Base(src), now))
 
 	// Read the countdown once, here: a setting changed while a delete is
 	// pending must not retroactively move the deadline the status bar is
 	// already counting down.
 	countdown := time.Duration(config.Get().Delete.TimerSeconds) * time.Second
 
+	// Recorded before the move, so there is no moment at which a crash
+	// would leave a hidden file nobody knows about.
+	recordPendingDelete(trashPath, now.Add(countdown))
+	if err := filesystem.Move(src, trashPath); err != nil {
+		forgetPendingDelete(trashPath)
+		return "", err
+	}
+
 	pendingDeletesMu.Lock()
 	timer := time.AfterFunc(countdown, func() {
-		os.RemoveAll(trashPath)
+		purgeSoftDelete(trashPath)
 		pendingDeletesMu.Lock()
 		delete(pendingDeletes, trashPath)
 		pendingDeletesMu.Unlock()
 	})
 	pendingDeletes[trashPath] = pendingDelete{
 		timer:     timer,
-		expiresAt: time.Now().Add(countdown),
+		expiresAt: now.Add(countdown),
 	}
 	pendingDeletesMu.Unlock()
 
@@ -140,6 +145,7 @@ func cancelSoftDelete(trashPath string) {
 		pd.timer.Stop()
 		delete(pendingDeletes, trashPath)
 	}
+	forgetPendingDelete(trashPath)
 }
 
 func CleanupPendingDeletes() {
@@ -147,7 +153,7 @@ func CleanupPendingDeletes() {
 	defer pendingDeletesMu.Unlock()
 	for trashPath, pd := range pendingDeletes {
 		pd.timer.Stop()
-		os.RemoveAll(trashPath)
+		purgeSoftDelete(trashPath)
 	}
 	pendingDeletes = make(map[string]pendingDelete)
 }
@@ -182,149 +188,4 @@ func HistorySnapshot() (undo, redo []HistoryEvent) {
 	redo = make([]HistoryEvent, len(redoStack))
 	copy(redo, redoStack)
 	return undo, redo
-}
-
-func Undo() (string, error) {
-	if len(undoStack) == 0 {
-		return "Nothing to undo", nil
-	}
-	// pop
-	ev := undoStack[len(undoStack)-1]
-	undoStack = undoStack[:len(undoStack)-1]
-
-	err := revertEvent(&ev)
-	if err != nil {
-		// A restore macOS merely refused is worth keeping: the file is
-		// still in the Trash, and the same u will work after Put Back or
-		// after the terminal is granted Full Disk Access. Anything else
-		// — a purged countdown, a file deleted for good — can never
-		// succeed, so the entry is dropped rather than blocking every
-		// older action behind it.
-		if errors.Is(err, filesystem.ErrRestoreBlocked) {
-			undoStack = append(undoStack, ev)
-		}
-		return "", fmt.Errorf("undo failed: %w", err)
-	}
-
-	redoStack = append(redoStack, ev)
-	// Record the reversal in the audit log so future "where did that
-	// file go" lookups see the file's true final location, not just the
-	// original action that was later undone. We log a fresh event with
-	// the current timestamp; the original op is preserved so the reader
-	// can see what was undone, and source=undo signals the direction.
-	audit := ev
-	audit.When = time.Now()
-	AppendAudit(audit, AuditSourceUndo)
-	return fmt.Sprintf("Undid %s", ev.Op), nil
-}
-
-func Redo() (string, error) {
-	if len(redoStack) == 0 {
-		return "Nothing to redo", nil
-	}
-	// pop
-	ev := redoStack[len(redoStack)-1]
-	redoStack = redoStack[:len(redoStack)-1]
-
-	err := applyEvent(&ev)
-	if err != nil {
-		return "", fmt.Errorf("redo failed: %w", err)
-	}
-
-	undoStack = append(undoStack, ev)
-	audit := ev
-	audit.When = time.Now()
-	AppendAudit(audit, AuditSourceRedo)
-	return fmt.Sprintf("Redid %s", ev.Op), nil
-}
-
-func revertEvent(ev *HistoryEvent) error {
-	switch ev.Op {
-	case OpRename, OpMove:
-		// To revert move/rename, move Dst back to Src.
-		steps := make([]renameStep, 0, len(ev.Items))
-		for _, item := range ev.Items {
-			steps = append(steps, renameStep{src: item.Dst, dst: item.Src})
-		}
-		if err := moveAll(steps); err != nil {
-			return err
-		}
-	case OpCreateFile, OpCreateDir, OpCopy:
-		// To revert create/copy, remove Dst
-		for _, item := range ev.Items {
-			if err := filesystem.Remove(item.Dst, item.IsDir); err != nil {
-				return err
-			}
-		}
-	case OpDelete:
-		// To revert a delete, put the file back where it came from. The
-		// route depends on where the delete put it: an item in the macOS
-		// Trash needs Finder's cooperation, a timer-mode sibling is a
-		// plain rename, and a permanent delete has nothing to restore.
-		for _, item := range ev.Items {
-			if item.Dst == "" {
-				return fmt.Errorf("%s was deleted permanently", filepath.Base(item.Src))
-			}
-			if filesystem.InTrash(item.Dst) {
-				if err := filesystem.RestoreFromTrash(item.Dst, item.Src); err != nil {
-					return fmt.Errorf("could not restore %s: %w", filepath.Base(item.Src), err)
-				}
-				continue
-			}
-			if err := filesystem.Move(item.Dst, item.Src); err != nil {
-				if os.IsNotExist(err) {
-					return fmt.Errorf("file already permanently deleted")
-				}
-				return fmt.Errorf("could not restore %s: %w", filepath.Base(item.Src), err)
-			}
-			cancelSoftDelete(item.Dst)
-		}
-	}
-	return nil
-}
-
-func applyEvent(ev *HistoryEvent) error {
-	switch ev.Op {
-	case OpRename, OpMove:
-		steps := make([]renameStep, 0, len(ev.Items))
-		for _, item := range ev.Items {
-			steps = append(steps, renameStep{src: item.Src, dst: item.Dst})
-		}
-		if err := moveAll(steps); err != nil {
-			return err
-		}
-	case OpCreateFile:
-		for _, item := range ev.Items {
-			if err := filesystem.CreateFile(item.Dst); err != nil {
-				return err
-			}
-		}
-	case OpCreateDir:
-		for _, item := range ev.Items {
-			if err := filesystem.CreateDir(item.Dst); err != nil {
-				return err
-			}
-		}
-	case OpCopy:
-		for _, item := range ev.Items {
-			if item.IsDir {
-				if err := filesystem.CopyDir(item.Src, item.Dst); err != nil {
-					return err
-				}
-			} else {
-				if err := filesystem.CopyFile(item.Src, item.Dst); err != nil {
-					return err
-				}
-			}
-		}
-	case OpDelete:
-		for i, item := range ev.Items {
-			dst, err := DeleteEntry(item.Src, item.IsDir)
-			if err != nil {
-				return err
-			}
-			ev.Items[i].Dst = dst
-		}
-	}
-	return nil
 }

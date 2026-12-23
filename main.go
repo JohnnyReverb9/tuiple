@@ -57,6 +57,8 @@ func main() {
 		return
 	}
 
+	go app.ResumePendingDeletes()
+
 	model := app.New(opts.startDir)
 	if !opts.explicitDir && config.Get().Files.StartDir == config.StartWithLast {
 		// Nothing saved yet, or none of it still exists: fall through to

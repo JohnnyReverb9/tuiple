@@ -27,7 +27,7 @@ import (
 type transferStep struct {
 	src, dst  string
 	isDir     bool
-	overwrite bool // clear dst first (the "overwrite" paste policy)
+	overwrite bool // move what is at dst to the Trash first (the "overwrite" paste policy)
 }
 
 // transferDoneMsg reports how a paste or duplicate ended.
@@ -48,8 +48,21 @@ func (m Model) handlePaste(items []clipboard.Item, op clipboard.OpType) (tea.Mod
 	for _, item := range items {
 		dst := filepath.Join(m.currentPath, item.Entry.Name)
 		step := transferStep{src: item.Entry.Path, dst: dst, isDir: item.Entry.IsDir}
-		if _, taken := os.Stat(dst); taken == nil {
-			switch conflict {
+		if there, err := os.Lstat(dst); err == nil {
+			// Pasting where it was copied from: the name is taken by the
+			// very item being pasted, which "overwrite" must not clear
+			// away. A cut has nowhere to go, a copy gets a new name.
+			policy := conflict
+			if self, err := os.Lstat(step.src); err == nil && os.SameFile(self, there) {
+				if op == clipboard.OpCut {
+					skipped++
+					continue
+				}
+				if policy == config.PasteOverwrite {
+					policy = config.PasteRename
+				}
+			}
+			switch policy {
 			case config.PasteSkip:
 				skipped++
 				continue
@@ -138,13 +151,15 @@ func runTransfer(title string, steps []transferStep, move bool,
 					jobErr = err
 					break
 				}
+				var err error
+				var replaced string
 				if s.overwrite {
-					if err := filesystem.Remove(s.dst, s.isDir); err != nil {
+					// To the Trash rather than gone: undo puts it back.
+					if replaced, err = filesystem.Discard(s.dst); err != nil {
 						jobErr = err
 						break
 					}
 				}
-				var err error
 				if move {
 					err = filesystem.MoveTree(ctx, s.src, s.dst, progress)
 				} else {
@@ -152,9 +167,14 @@ func runTransfer(title string, steps []transferStep, move bool,
 				}
 				if err != nil {
 					jobErr = err
+					if replaced != "" {
+						if rerr := filesystem.RestoreFromTrash(replaced, s.dst); rerr != nil {
+							jobErr = fmt.Errorf("%w (the replaced %s is in the Trash)", err, filepath.Base(s.dst))
+						}
+					}
 					break
 				}
-				done = append(done, HistoryItem{Src: s.src, Dst: s.dst, IsDir: s.isDir})
+				done = append(done, HistoryItem{Src: s.src, Dst: s.dst, IsDir: s.isDir, Replaced: replaced})
 			}
 			summary := fmt.Sprintf("%d of %d done", len(done), len(steps))
 			if jobErr == nil && total > 0 {

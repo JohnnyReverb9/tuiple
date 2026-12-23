@@ -25,7 +25,7 @@
 
 ## Install
 
-Go 1.21+.
+Go 1.25+.
 
 ```bash
 go install github.com/JohnnyReverb9/tuiple@latest
@@ -139,7 +139,9 @@ Files can be marked with `Space` and copied, moved or deleted in bulk. `E` opens
 the marked names in your editor for a bulk rename — search and replace across
 fifty files, save, done — and `z` / `Z` zip and unzip. Directory sizes are a
 walk away with `s`. Every action goes on an undo stack (`u` / `U`) and into a
-persistent log you can browse with `Y`. Deleting is reversible by default: files
+persistent log you can browse with `Y`. Undo never destroys anything: a created
+or copied file it takes away goes to the Trash unless it is empty, and when a
+name has been taken meanwhile the file comes back beside it under a free one. Deleting is reversible by default: files
 wait out a countdown before they are really gone, or go to the macOS Trash if
 you prefer — your choice in the settings.
 
@@ -182,7 +184,7 @@ a few seconds after, how it ended. `&` (or a click on that corner) opens the
 list of background tasks with the output of each, and closing the window that
 started one does not lose it. Git status itself is read in the background too,
 so moving around a large repository never waits on git. A copy or an archive
-can be stopped from that list (`x`), and anything that ran longer than ten
+can be stopped from that list (`x`), quitting while something runs asks first, and anything that ran longer than ten
 seconds ends with a notification.
 
 `Ctrl+K` is Spotlight for the whole Mac: applications and tuiple's own actions
@@ -425,6 +427,8 @@ Finder. Undo works if your terminal has Full Disk Access (System Settings →
 Privacy & Security); without it Tuiple says so, opens Finder on the item, and
 leaves the action on the undo stack so `u` works once you have sorted it out.
 The `timer` mode has no such problem — the file never leaves the directory.
+If tuiple is killed before the countdown ends (the terminal window closed, a
+crash), the next start finishes the overdue deletes.
 
 The file list
 
@@ -438,7 +442,7 @@ The file list
 | `files.dirs_first` | `true` `false` | Group folders above files whatever the sort |
 | `files.time_format` | `short` `iso` `relative` | `Jan 02 15:04`, `2026-01-02 15:04`, or `5m ago` |
 | `files.binary_units` | `true` `false` | KiB of 1024 bytes, or kB of 1000 |
-| `files.paste_conflict` | `rename` `skip` `overwrite` | What `p` does when the name is taken |
+| `files.paste_conflict` | `rename` `skip` `overwrite` | What `p` does when the name is taken; an overwritten file goes to the Trash, and `u` puts it back |
 | `files.icons` | `true` `false` | The per-type symbol in front of each row |
 
 The preview panel

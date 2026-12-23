@@ -85,8 +85,8 @@ func TestApplyRenamePlanSwapsNames(t *testing.T) {
 
 	// The recorded items must be exactly what undo needs to reverse it.
 	ev := HistoryEvent{Op: OpRename, Items: items}
-	if err := revertEvent(&ev); err != nil {
-		t.Fatalf("revert: %v", err)
+	if out := revertEvent(ev); out.err != nil {
+		t.Fatalf("revert: %v", out.err)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "a.txt"))
 	if err != nil || string(got) != "A" {

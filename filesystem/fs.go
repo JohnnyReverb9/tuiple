@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -152,8 +153,10 @@ func ReadDir(path string, showHidden bool) ([]FileEntry, error) {
 		if !showHidden && isHidden {
 			continue
 		}
-		// Always hide tuiple trash files
-		if strings.Contains(name, ".tuiple_trash_") {
+		// Files waiting out the delete countdown stay out of sight. One
+		// that outlived any countdown was left behind by a crash, and
+		// shows up among the hidden files so it can be dealt with.
+		if at, ok := SoftDeletedAt(name); ok && (!showHidden || time.Since(at) < softDeleteStale) {
 			continue
 		}
 
@@ -297,6 +300,32 @@ func DirSize(path string) int64 {
 		return nil
 	})
 	return total
+}
+
+// ── Soft deletes ───────────────────────────────────────────────────────
+
+const softDeleteMark = ".tuiple_trash_"
+
+// softDeleteStale is well past the longest countdown (ten minutes).
+const softDeleteStale = time.Hour
+
+// SoftDeleteName is the hidden name a file waits under after a
+// timer-mode delete.
+func SoftDeleteName(base string, at time.Time) string {
+	return fmt.Sprintf(".%s%s%d", base, softDeleteMark, at.UnixNano())
+}
+
+// SoftDeletedAt recognises such a name and says when it was given.
+func SoftDeletedAt(name string) (time.Time, bool) {
+	i := strings.LastIndex(name, softDeleteMark)
+	if i < 0 || !strings.HasPrefix(name, ".") {
+		return time.Time{}, false
+	}
+	n, err := strconv.ParseInt(name[i+len(softDeleteMark):], 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(0, n), true
 }
 
 // ── Path helpers ───────────────────────────────────────────────────────

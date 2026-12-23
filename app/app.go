@@ -161,6 +161,7 @@ const (
 	DialogGitDiscard // y/N confirmation before `git checkout -- <file>`
 	DialogGoToPath   // free-form path entry (Finder-style ⌘⇧G)
 	DialogEmptyTrash // y/N before emptying the Trash
+	DialogQuit       // y/N before quitting with background tasks running
 )
 
 // ── Panel enum ─────────────────────────────────────────────────────────
@@ -269,6 +270,9 @@ type Model struct {
 	tasks        tasks.Board
 	tasksPanel   tasksPanel
 	tasksTicking bool
+	// quitting is set once the user chose to quit over running tasks:
+	// tuiple leaves as soon as they have stopped and cleaned up.
+	quitting bool
 
 	// systemPanel is the System window (M): processes, disk, services.
 	systemPanel system.Model
@@ -571,7 +575,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// they are handled whatever popup is open, and a git result reaches
 	// the branches popup even after it was closed.
 	if cmd, ok := m.handleTaskMsg(msg); ok {
+		if _, ended := msg.(tasks.FinishedMsg); ended && m.quitting && !m.stopping() {
+			// After cmd, so what the task did still gets recorded.
+			cmd = tea.Sequence(cmd, func() tea.Msg { return quitNowMsg{} })
+		}
 		return m, cmd
+	}
+	if _, ok := msg.(quitNowMsg); ok {
+		return m.quit()
 	}
 	if ch, ok := msg.(watch.ChangedMsg); ok {
 		return m.dirsChanged(ch)
@@ -1741,6 +1752,17 @@ func (m Model) updateDialog(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+		if m.dialogMode == DialogQuit {
+			switch msg.String() {
+			case "y", "Y", "ctrl+c":
+				m.dialogMode = DialogNone
+				return m.stopAndQuit()
+			case "n", "N":
+				m.dialogMode = DialogNone
+			}
+			return m, nil
+		}
+
 		if m.dialogMode == DialogDelete {
 			if msg.String() == "y" || msg.String() == "Y" {
 				entries := m.opEntries
@@ -1810,7 +1832,7 @@ func (m Model) updateDialog(msg tea.Msg) (tea.Model, tea.Cmd) {
 					// Next to the original, which in the tree view need
 					// not be the directory the list is rooted at.
 					dst := filepath.Join(filepath.Dir(m.opEntries[0].Path), val)
-					err = filesystem.Move(m.opEntries[0].Path, dst)
+					err = filesystem.MoveNew(m.opEntries[0].Path, dst)
 					if err == nil {
 						PushHistory(HistoryEvent{
 							Op:    OpRename,
@@ -1973,7 +1995,16 @@ func completePath(typed, cwd string) string {
 // If dst already exists it inserts _1, _2, ... before the extension (for
 // files) or at the end (for directories) until an unused path is found.
 func uniqueDst(dst string, isDir bool) string {
-	if _, err := os.Stat(dst); os.IsNotExist(err) {
+	return uniqueName(dst, isDir, func(p string) bool {
+		_, err := os.Lstat(p)
+		return !os.IsNotExist(err)
+	})
+}
+
+// uniqueName is uniqueDst with the question "is it taken?" left to the
+// caller.
+func uniqueName(dst string, isDir bool, taken func(string) bool) string {
+	if !taken(dst) {
 		return dst
 	}
 	base := dst
@@ -1984,7 +2015,7 @@ func uniqueDst(dst string, isDir bool) string {
 	}
 	for i := 1; ; i++ {
 		candidate := fmt.Sprintf("%s_%d%s", base, i, ext)
-		if _, err := os.Stat(candidate); os.IsNotExist(err) {
+		if !taken(candidate) {
 			return candidate
 		}
 	}

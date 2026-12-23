@@ -20,6 +20,8 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	os.Setenv("TUIPLE_CONFIG", filepath.Join(dir, "config.json"))
+	// Undo and overwriting pastes use the Trash: never the real one.
+	os.Setenv("HOME", filepath.Join(dir, "home"))
 	// Never the real iTerm2 profile.
 	os.Setenv("TUIPLE_ITERM_PROFILE", filepath.Join(dir, "iterm-profile.json"))
 	os.Setenv("TUIPLE_BOOKOKRAT_CONFIG", filepath.Join(dir, "bookokrat.yaml"))

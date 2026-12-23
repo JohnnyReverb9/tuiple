@@ -302,6 +302,13 @@ func (m Model) renderPrompt() string {
 	case DialogEmptyTrash:
 		return finish(label("Empty the Trash", theme.AccentRed),
 			bar.Render("everything in it is erased for good?"), yesNo)
+	case DialogQuit:
+		running := m.tasks.Running()
+		what := fmt.Sprintf("%d tasks are still running", len(running))
+		if len(running) == 1 {
+			what = running[0].Title + " is still running"
+		}
+		return finish(label("Quit", theme.AccentRed), bar.Render(what+". Stop and quit?"), yesNo)
 	case DialogDelete:
 		what := m.opEntries[0].Name
 		if len(m.opEntries) > 1 {

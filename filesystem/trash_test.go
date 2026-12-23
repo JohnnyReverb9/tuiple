@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // The fallback chain has three outcomes, and only the middle one is
@@ -83,4 +84,53 @@ func TestRestoreFromTrashFallbacks(t *testing.T) {
 			t.Error("the file must stay in the Trash when the restore is refused")
 		}
 	})
+}
+
+func TestRestoreFromTrashNeverReplaces(t *testing.T) {
+	dir := t.TempDir()
+	put := func(name, content string) string {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	fail := func(string, string) error { t.Error("Finder was asked"); return nil }
+	show := func(string) { t.Error("Finder was opened") }
+
+	trashed, taken := put("trash/a.txt", "old"), put("home/a.txt", "new")
+	if err := restoreFromTrash(trashed, taken, fail, show); !errors.Is(err, os.ErrExist) {
+		t.Errorf("onto a taken name: %v, want ErrExist", err)
+	}
+	if got, _ := os.ReadFile(taken); string(got) != "new" {
+		t.Errorf("the new file now holds %q", got)
+	}
+	// Emptied from the Trash: an error that says so, not "blocked".
+	gone := filepath.Join(dir, "trash", "gone.txt")
+	if err := restoreFromTrash(gone, filepath.Join(dir, "home", "gone.txt"), fail, show); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("an emptied item: %v, want ErrNotExist", err)
+	}
+}
+
+func TestStaleSoftDeletesShowAmongHiddenFiles(t *testing.T) {
+	dir := t.TempDir()
+	fresh := SoftDeleteName("fresh", time.Now())
+	stale := SoftDeleteName("stale", time.Now().Add(-2*time.Hour))
+	for _, n := range []string{fresh, stale} {
+		if err := os.WriteFile(filepath.Join(dir, n), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for hidden, want := range map[bool]int{false: 0, true: 1} {
+		entries, err := ReadDir(dir, hidden)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != want {
+			t.Errorf("showHidden %v lists %d entries, want %d", hidden, len(entries), want)
+		}
+	}
 }
