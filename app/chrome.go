@@ -307,6 +307,8 @@ func (m Model) renderPrompt() string {
 		what := fmt.Sprintf("%d tasks are still running", len(running))
 		if len(running) == 1 {
 			what = running[0].Title + " is still running"
+		} else if len(running) == 0 {
+			what = m.terminalBusy() + " is running in the terminal"
 		}
 		return finish(label("Quit", theme.AccentRed), bar.Render(what+". Stop and quit?"), yesNo)
 	case DialogDelete:

@@ -15,6 +15,7 @@
 package keys
 
 import (
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -53,6 +54,8 @@ const (
 	Bookmark      Action = "bookmark"
 	SortMenu      Action = "sort-menu"
 	Shell         Action = "shell"
+	Terminal      Action = "terminal"
+	TerminalFocus Action = "terminal-focus"
 	Undo          Action = "undo"
 	Redo          Action = "redo"
 	PanelNext     Action = "panel-next"
@@ -221,9 +224,11 @@ var Defaults = []Binding{
 	{Tags, ScopeGlobal, []string{"#"}, "Finder tags of the marked files", "File Operations", ""},
 	{PutBack, ScopeGlobal, []string{"P"}, "Put back from the Trash", "File Operations", ""},
 	{EmptyTrash, ScopeGlobal, []string{"X"}, "Empty the Trash", "File Operations", ""},
-	{Spotlight, ScopeGlobal, []string{"ctrl+k"}, "Spotlight: apps, files anywhere, actions, sums", "Search & Bookmarks", "Ctrl+K"},
+	{Spotlight, ScopeGlobal, []string{"ctrl+k", "cmd+shift+p"}, "Spotlight: apps, files anywhere, actions, sums", "Search & Bookmarks", "Ctrl+K"},
 	{Run, ScopeGlobal, []string{"ctrl+r"}, "Run a project command (make, npm, go…)", "System & Options", "Ctrl+R"},
-	{Shell, ScopeGlobal, []string{"S"}, "Open a shell here", "System & Options", ""},
+	{Terminal, ScopeGlobal, []string{"alt+f12"}, "Show / hide the terminal under the files", "System & Options", "Option+F12"},
+	{TerminalFocus, ScopeGlobal, []string{"ctrl+\\"}, "Between the files and the terminal", "System & Options", "Ctrl+\\"},
+	{Shell, ScopeGlobal, []string{"S"}, "Open a shell here, full screen", "System & Options", ""},
 	{Help, ScopeGlobal, []string{"?"}, "Keyboard shortcuts", "System & Options", ""},
 	{Quit, ScopeGlobal, []string{"q", "ctrl+c"}, "Quit", "System & Options", "q / Ctrl+C"},
 
@@ -371,7 +376,7 @@ func Pretty(key string) string {
 	if !cmd && !shift && !alt && !ctrl {
 		return name
 	}
-	if !isNamed && len(rest) == 1 {
+	if !isNamed && (len(rest) == 1 || functionKey(rest)) {
 		name = strings.ToUpper(rest)
 	}
 	if cmd {
@@ -399,6 +404,12 @@ func Pretty(key string) string {
 		out += "Shift+"
 	}
 	return out + name
+}
+
+// functionKey reports whether a key name is f1 … f20.
+func functionKey(name string) bool {
+	n, err := strconv.Atoi(strings.TrimPrefix(name, "f"))
+	return strings.HasPrefix(name, "f") && err == nil && n > 0
 }
 
 // Find returns the active binding of an action.

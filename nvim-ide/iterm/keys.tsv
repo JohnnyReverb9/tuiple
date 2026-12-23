@@ -27,6 +27,8 @@
 0x64-0x100000	[100;9u	redisplay	Cmd+D  duplicate line
 0x6a-0x100000	[106;9u	redisplay	Cmd+J  live templates (snippets)
 0x70-0x100000	[112;9u	redisplay	Cmd+P  parameter info
+0x50-0x120000	[112;10u	redisplay	Cmd+Shift+P  search everywhere
+0x70-0x120000	[112;10u	redisplay	Cmd+Shift+P  search everywhere
 0x2f-0x100000	[47;9u	redisplay	Cmd+/  comment
 0x5b-0x100000	[91;9u	redisplay	Cmd+[  back
 0x5d-0x100000	[93;9u	redisplay	Cmd+]  forward

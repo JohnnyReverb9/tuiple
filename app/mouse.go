@@ -90,7 +90,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			prevCursor, prevPath := m.filelist.CursorIdx(), m.filelist.CurrentPath()
 			m.filelist.SetFocused(true)
 			m.filelist, _ = m.filelist.Update(msg)
-			m.filelist.SetFocused(m.active == panelFileList)
+			m.updateFocus()
 			return m.afterListInput(prevCursor, prevPath, nil)
 		}
 		return m, nil

@@ -23,6 +23,12 @@ func TestNvimSettingsDefaultsAndPartialFile(t *testing.T) {
 		t.Fatalf("partial = %+v, %v", s, err)
 	}
 
+	// The languages offered on opening a file start switched off, and
+	// suggestions from a model are opt-in.
+	if s.Languages["rust"] || s.InlineAI != "off" {
+		t.Fatalf("on by default: rust %v, inline %q", s.Languages["rust"], s.InlineAI)
+	}
+
 	// "languages": null must not crash.
 	os.WriteFile(path, []byte(`{"languages": null}`), 0o644)
 	if s, err = LoadNvim(); err != nil || !s.Languages["python"] {
@@ -48,6 +54,14 @@ func TestUpdateNvimWritesSnakeCaseJSON(t *testing.T) {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("file lacks %s:\n%s", want, data)
 		}
+	}
+	// What only Neovim reads survives a change made here.
+	os.WriteFile(path, []byte(`{"file_types": {"tpl": "html"}, "inline_ai": "local"}`), 0o644)
+	if err := UpdateNvim(func(s *NvimSettings) { s.Wrap = true }); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := LoadNvim(); err != nil || s.FileTypes["tpl"] != "html" || s.InlineAI != "local" {
+		t.Fatalf("after a change = %+v, %v", s, err)
 	}
 	// A corrupt file is replaced by the next change instead of blocking it.
 	os.WriteFile(path, []byte("{oops"), 0o644)

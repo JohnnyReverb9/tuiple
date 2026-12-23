@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/JohnnyReverb9/tuiple/app"
+	"github.com/JohnnyReverb9/tuiple/components/terminal"
 	"github.com/JohnnyReverb9/tuiple/config"
 )
 
@@ -73,8 +74,12 @@ func main() {
 		model = model.WithoutSession()
 	}
 	model = model.WithExitCwdFile(opts.cwdFile)
+	// The keyboard goes through the router, so that the built-in terminal
+	// can have it while it is in focus.
+	input := terminal.NewRouter(os.Stdin)
 	p := tea.NewProgram(
-		model,
+		model.WithInput(input),
+		tea.WithInput(input),
 		tea.WithAltScreen(),
 		tea.WithMouseCellMotion(),
 	)

@@ -22,6 +22,12 @@ map(i, "<D-a>", "<Esc>ggVG", { desc = "Select all" })
 
 -- Navigation (Search Everywhere family) ---------------------------------------
 
+-- Cmd+Shift+P is also what a double Shift sends (iterm/double_shift.py).
+for _, lhs in ipairs({ "<D-P>", "<S-D-p>" }) do
+  map(niv, lhs, function()
+    require("config.search_everywhere").open()
+  end, { desc = "Search everywhere" })
+end
 map(niv, "<D-O>", LazyVim.pick("files"), { desc = "Go to file" })
 map(niv, "<D-e>", function()
   Snacks.picker.recent({ filter = { cwd = true } })
@@ -35,7 +41,7 @@ map(niv, "<M-D-o>", function()
   Snacks.picker.lsp_workspace_symbols({ filter = LazyVim.config.kind_filter })
 end, { desc = "Go to symbol" })
 map(niv, "<D-A>", function()
-  Snacks.picker.commands()
+  require("config.search_everywhere").open({ only = "action" })
 end, { desc = "Find action" })
 map(niv, "<D-F12>", function()
   Snacks.picker.lsp_symbols({ filter = LazyVim.config.kind_filter })

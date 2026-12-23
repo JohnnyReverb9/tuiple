@@ -39,8 +39,11 @@ return {
       opts.keymap = {
         preset = "none",
         ["<Tab>"] = {
+          function()
+            return require("config.inline").accept() -- the grey line, if there is one
+          end,
           "select_and_accept",
-          LazyVim.cmp.map({ "snippet_forward", "ai_nes", "ai_accept" }),
+          LazyVim.cmp.map({ "snippet_forward", "ai_nes" }),
           "fallback",
         },
         ["<S-Tab>"] = { "snippet_backward", "fallback" },
@@ -86,6 +89,11 @@ return {
       opts.completion = vim.tbl_deep_extend("force", opts.completion or {}, {
         list = { selection = { preselect = true, auto_insert = false } },
         menu = {
+          -- While a grey line suggestion fits what is typed, the list stays
+          -- out of its way (Ctrl+Space brings it up).
+          auto_show = function()
+            return not require("config.inline").visible()
+          end,
           border = "rounded",
           scrollbar = false,
           draw = {
@@ -101,7 +109,11 @@ return {
           auto_show_delay_ms = 150,
           window = { border = "rounded" },
         },
-        ghost_text = { enabled = ide.ghost_text },
+        ghost_text = {
+          enabled = ide.ghost_text and function()
+            return not require("config.inline").visible()
+          end or false,
+        },
         accept = { auto_brackets = { enabled = true } },
       })
 

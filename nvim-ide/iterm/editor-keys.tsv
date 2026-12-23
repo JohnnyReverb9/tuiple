@@ -13,8 +13,6 @@
 0x6b-0x120000	[107;10u	Cmd+Shift+K  push
 0x6c-0x100000	[108;9u	Cmd+L  go to line
 0x6e-0x100000	[110;9u	Cmd+N  generate
-0x50-0x120000	[112;10u	Cmd+Shift+P  search everywhere
-0x70-0x120000	[112;10u	Cmd+Shift+P  search everywhere
 0x74-0x100000	[116;9u	Cmd+T  update project
 0x77-0x100000	[119;9u	Cmd+W  close file
 0x31-0x100000	[49;9u	Cmd+1  project tree

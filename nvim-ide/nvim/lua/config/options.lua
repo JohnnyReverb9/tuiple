@@ -54,3 +54,6 @@ opt.pumheight = 12
 opt.undofile = true
 opt.swapfile = false
 opt.autowriteall = ide.autosave -- (settings) like the IDE's autosave on switching buffers
+
+-- Before the first file is read.
+require("config.filetypes").setup()

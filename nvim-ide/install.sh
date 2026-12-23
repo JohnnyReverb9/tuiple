@@ -5,6 +5,7 @@
 #   ./install.sh --link          symlink it instead (edit here, both stay in sync)
 #   ./install.sh --iterm-default also make "nvim IDE" the default iTerm2 profile
 #   ./install.sh --no-brew       skip Homebrew packages
+#   ./install.sh --double-shift  only add double Shift (an iTerm2 script), nothing else
 #
 # The previous ~/.config/nvim is moved to ~/.config/nvim.bak.<timestamp>.
 # Set NVIM_APPNAME to install under another name (e.g. to try it side by side).
@@ -14,13 +15,14 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="${NVIM_APPNAME:-nvim}"
 TARGET="$HOME/.config/$APP"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-LINK=0 ITERM_DEFAULT=0 BREW=1
+LINK=0 ITERM_DEFAULT=0 BREW=1 DOUBLE_SHIFT=0
 
 for arg in "$@"; do
 	case "$arg" in
 	--link) LINK=1 ;;
 	--iterm-default) ITERM_DEFAULT=1 ;;
 	--no-brew) BREW=0 ;;
+	--double-shift) DOUBLE_SHIFT=1 ;;
 	-h | --help)
 		sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
@@ -39,6 +41,21 @@ warn() { printf '\033[1;33m!   %s\033[0m\n' "$*"; }
 	echo "macOS only" >&2
 	exit 1
 }
+
+if ((DOUBLE_SHIFT)); then
+	step "Double Shift for iTerm2"
+	SCRIPTS="$HOME/Library/Application Support/iTerm2/Scripts/AutoLaunch"
+	mkdir -p "$SCRIPTS"
+	cp "$HERE/iterm/double_shift.py" "$SCRIPTS/nvim-ide-double-shift.py"
+	cat <<EOF
+Installed: $SCRIPTS/nvim-ide-double-shift.py
+Now in iTerm2:
+  1. Settings -> General -> Magic -> Enable Python API
+  2. restart iTerm2; it offers to download its Python runtime the first time
+To undo, take that file out of the folder.
+EOF
+	exit 0
+fi
 
 # 1. Tools -------------------------------------------------------------------------
 

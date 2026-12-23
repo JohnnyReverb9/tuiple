@@ -25,7 +25,7 @@
 
 ## Install
 
-Go 1.25+.
+Go 1.26+.
 
 ```bash
 go install github.com/JohnnyReverb9/tuiple@latest
@@ -152,8 +152,16 @@ PDFs, contents of zip archives, the interpreter of a script. Below it, it
 renders text with per-extension colouring, images and video
 thumbnails as Unicode half-blocks, PDF covers via Quick Look, and audio files as
 a player with seeking and metadata. `chafa` gives you a full-quality image view,
-`bookokrat` opens e-books, and `S` drops you into a shell in the current
-directory and picks you back up when you exit.
+`bookokrat` opens e-books, and `S` drops you into a full-screen shell in the
+current directory and picks you back up when you exit.
+
+`Option+F12` opens a terminal under the files, as in an IDE: a real one, with
+your shell, colours, the mouse, and full-screen programs such as `nvim` or `htop`
+inside. It starts in the current directory and keeps running while hidden, so a
+dev server or a test run can stay there while you browse. `Ctrl+\` moves the
+focus between the files and the terminal — or click; every other key goes to the
+shell. The wheel scrolls back, dragging the title changes the height, `exit`
+closes it, and quitting asks first while something runs in it.
 
 Inside a git repository the list gains status markers, the status bar shows the
 branch, and `Ctrl+G` opens a panel for staging, committing (`Ctrl+A` there amends the last
@@ -319,7 +327,9 @@ Search, view, system
 | `l` `-` `=` `_` `+` | Audio: play-pause, seek ±5s, seek ±30s |
 | `B` / `V` | Show or hide the sidebar / the preview |
 | `Ctrl+R` | Run a project command |
-| `S` | Shell here |
+| `Option+F12` | Show / hide the terminal under the files |
+| `Ctrl+\` | Between the files and the terminal |
+| `S` | Shell here, full screen |
 | `,` | Settings |
 | `&` | Background tasks (copies, archives, pushes…) |
 | `M` | System: processes, disk usage, services |
@@ -350,6 +360,7 @@ sequences, so in that profile the keys mean here what they mean in the editor:
 | Key | |
 | --- | --- |
 | `Cmd+Shift+A` | Find action (the palette) |
+| `Cmd+Shift+P`, double `Shift` | Spotlight ([double Shift](nvim-ide/README.md#search-everywhere) needs a script) |
 | `Cmd+E` | Recent files and places |
 | `Cmd+Shift+O` / `Cmd+Shift+F` | Go to file / find in files |
 | `Cmd+[` / `Cmd+]` | Back / forward |
@@ -465,6 +476,7 @@ Layout and git
 | `ui.preview` | `true` `false` | The preview panel on the right |
 | `ui.sidebar_width_percent` | 10–40 | Share of the terminal it takes |
 | `ui.preview_width_percent` | 15–60 | Same for the preview |
+| `ui.terminal_height_percent` | 10–85 | How much of the window the built-in terminal takes |
 | `ui.accent` | `blue` `purple` `pink` `red` `orange` `yellow` `green` `graphite` `terracotta` | Interface accent colour; Neovim's `accent` scheme follows it |
 | `ui.appearance` | `auto` `light` `dark` | Light or dark colours; `auto` follows the terminal's background. Neovim, iTerm2 and bookokrat follow it with the accent |
 | `ui.terminal_colors` | `true` `false` | The iTerm2 "nvim IDE" profile and bookokrat follow the accent too: terracotta's whole palette, the other accents' cursor and selection (bookokrat: a light theme in the accent); off puts back what was there |

@@ -117,6 +117,8 @@ type UIConfig struct {
 	Preview      bool `json:"preview"`
 	SidebarWidth int  `json:"sidebar_width_percent"`
 	PreviewWidth int  `json:"preview_width_percent"`
+	// TerminalHeight is how much of the window the built-in terminal takes.
+	TerminalHeight int `json:"terminal_height_percent"`
 	// Accent is the interface colour: blue, purple, pink, red, orange,
 	// yellow, green, graphite or terracotta. Neovim's "accent" colour
 	// scheme follows it.
@@ -240,6 +242,7 @@ func Defaults() Config {
 			Appearance:     "auto",
 			TerminalColors: true,
 			PreviewWidth:   30,
+			TerminalHeight: 40,
 		},
 		Git: GitConfig{
 			Enabled:          true,
@@ -412,6 +415,7 @@ func sanitize(c *Config) {
 
 	c.UI.SidebarWidth = clamp(c.UI.SidebarWidth, 10, 40)
 	c.UI.PreviewWidth = clamp(c.UI.PreviewWidth, 15, 60)
+	c.UI.TerminalHeight = clamp(c.UI.TerminalHeight, 10, 85)
 	if c.UI.Accent = strings.ToLower(strings.TrimSpace(c.UI.Accent)); c.UI.Accent == "" {
 		c.UI.Accent = "blue"
 	}

@@ -37,8 +37,15 @@ import (
 // audio seeks only while something is playing.
 func (m Model) runGlobal(action keys.Action, key string) (Model, tea.Cmd, bool) {
 	switch action {
+	case keys.Terminal:
+		next, cmd := m.toggleTerminal()
+		return next, cmd, true
+	case keys.TerminalFocus:
+		next, cmd := m.switchTerminal()
+		return next, cmd, true
+
 	case keys.Quit:
-		if len(m.tasks.Running()) > 0 {
+		if len(m.tasks.Running()) > 0 || m.terminalBusy() != "" {
 			m.dialogMode = DialogQuit
 			return m, nil, true
 		}

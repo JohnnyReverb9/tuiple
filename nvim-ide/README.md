@@ -12,6 +12,7 @@ Coming from PhpStorm and not after Vim at all? See [JetBrains keys](#jetbrains-k
 ./install.sh --link           # or symlink it — edit here, it works everywhere
 ./install.sh --iterm-default  # also make the "nvim IDE" iTerm2 profile the default
 ./install.sh --no-brew        # skip Homebrew packages
+./install.sh --double-shift   # only add double Shift to iTerm2, see Search Everywhere
 ```
 
 What the script does:
@@ -63,7 +64,7 @@ file into the project and edit its `.gitignore`).
 The rules live in `nvim/lua/config/style.lua`.
 
 > [tuiple](../README.md#cmd-shortcuts) reads the same Cmd keys in this profile:
-> Cmd+Shift+A, Cmd+E, Cmd+Shift+O, Cmd+Shift+F and Cmd+[ / Cmd+] do there what they do here.
+> Cmd+Shift+A, Cmd+Shift+P, Cmd+E, Cmd+Shift+O, Cmd+Shift+F and Cmd+[ / Cmd+] do there what they do here.
 
 > Cmd shortcuts only work in the "nvim IDE" profile. Turn it on in
 > iTerm2 → Settings → Profiles → nvim IDE → Other Actions → Set as Default, then open a new window.
@@ -116,6 +117,17 @@ picked directly as the scheme.
 Switching a language off drops its LazyVim extra (server, formatter,
 linter, debugger); switching it on installs them on the next start.
 
+Beyond the ones on by default there are Rust, Java, Kotlin, C#/F#, Ruby, Dart,
+Swift, Vue, Svelte, Twig, XML, GraphQL, Prisma, Zig, Terraform, Elixir, Scala,
+Haskell and R. They are off, but opening such a file offers to switch its
+language on from the next start — once: the answer is remembered. Some need their toolchain
+installed (`rustup`, a JDK, `dotnet`…). Any other language gets highlighting as
+soon as a file of it is opened.
+
+Files are recognised by content as well as by name: `.inc`, `.module`, `.do` and
+unknown extensions that start with `<?php` are PHP, `.tpl` is Smarty. Your own
+go under `file_types`: `{ "file_types": { "tpl": "html" } }`.
+
 ## JetBrains keys
 
 `"keys": "jetbrains"` — **Keys** on tuiple's Neovim tab — turns Vim's modes off. A
@@ -132,7 +144,7 @@ work, over a selection too, and these join them:
 | `Tab` / `Shift+Tab` | indent / unindent the selection |
 | `Cmd+G` / `Cmd+Shift+G` | next / previous occurrence |
 | `Cmd+L` | go to line |
-| `Cmd+Shift+P` | search everywhere (a terminal cannot see a double Shift) |
+| `Cmd+Shift+P`, double `Shift` | [search everywhere](#search-everywhere) |
 | `Cmd+W` | close the file; the last one closes Neovim |
 | `Cmd+Shift+[` / `]` | previous / next editor tab |
 | `Cmd+1` / `Cmd+9` | project tree / git |
@@ -153,6 +165,25 @@ updating from a version without it, write the profiles again:
 python3 iterm/make_profile.py iterm/keys.tsv "$HOME/Library/Application Support/iTerm2/DynamicProfiles/nvim-ide.json" "$HOME/.config/nvim-ide/cmd-keys.zsh"
 ```
 
+**`Cmd+1` and `Cmd+9` do nothing?** iTerm2 takes Cmd+digit for its own tabs before
+any profile sees it. Set iTerm2 → Settings → Keys → Navigation Shortcuts → *To
+switch tabs* to *No Shortcut* (`Cmd+Shift+[` / `]` still switch them outside the
+editor). Without that, `Option+1` and `Option+9` do the same.
+
+## Search Everywhere
+
+`Cmd+Shift+P` looks through files, classes and symbols, and actions at once;
+with nothing typed it lists recent files. `name:42` opens the file at that line.
+`Cmd+Shift+A` is the same window with actions only.
+
+**Double Shift.** A terminal never tells a program that Shift alone was pressed, but
+iTerm2 tells its own scripts. `./install.sh --double-shift` adds one that turns a
+double Shift into `Cmd+Shift+P` while Neovim or tuiple is running. It needs iTerm2 →
+Settings → General → Magic → *Enable Python API*, and iTerm2 downloads its Python
+runtime the first time. The script does see every keystroke in iTerm2, as any
+such script would; it keeps none of them and is short enough to read:
+`iterm/double_shift.py`.
+
 ## Completion
 
 | Key | |
@@ -167,6 +198,19 @@ python3 iterm/make_profile.py iterm/keys.tsv "$HOME/Library/Application Support/
 | `Cmd+J` | snippets (live templates) |
 | `Cmd+P` / `Ctrl+K` | parameter info |
 | `Ctrl+B` / `Ctrl+F` | scroll documentation |
+
+**Whole-line suggestions** in grey, as in PhpStorm: `Tab` takes the line, `Option+→`
+one word (with JetBrains keys). They come from a small model running on this Mac, so
+no code leaves it. Off by default; to switch them on:
+
+```bash
+brew install llama.cpp
+```
+
+then set **Whole-line suggestions** to *local* on tuiple's Neovim tab (`"inline_ai":
+"local"`). The first start downloads the model, about 1.6 GB; `inline_model` names
+another one from Hugging Face. The server listens on port 8012 of this machine only
+(`$NVIM_IDE_LLAMA_PORT`).
 
 ## PhpStorm keys
 
@@ -215,6 +259,10 @@ Everything else is stock LazyVim: `Space` opens the which-key menu
 
 - `nvim/lua/config/keymaps.lua` — the PhpStorm key layer
 - `nvim/lua/config/jetbrains.lua` — JetBrains keys: editing without modes
+- `nvim/lua/config/search_everywhere.lua` — Search Everywhere and Find Action
+- `nvim/lua/config/inline.lua` — whole-line suggestions
+- `nvim/lua/config/filetypes.lua`, `more_languages.lua` — recognising files, offering languages
+- `iterm/double_shift.py` — double Shift, run by iTerm2
 - `nvim/lua/config/iterm.lua` — switching to the editor's iTerm2 profile and back
 - `nvim/lua/config/style.lua` — code style and indentation per project
 - `nvim/lua/plugins/completion.lua` — completion behaviour (blink.cmp)

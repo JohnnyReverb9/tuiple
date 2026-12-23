@@ -471,6 +471,14 @@ func (h SettingsPopup) rows() []settingRow {
 				muted: !c.UI.Preview,
 			},
 			{
+				kind:  settingNumber,
+				label: "Terminal height",
+				desc:  "how much of the window the built-in terminal takes (10–85%); dragging its title sets it too",
+				value: func(c config.Config) string { return fmt.Sprintf("%d%%", c.UI.TerminalHeight) },
+				step:  func(c *config.Config, dir int) { c.UI.TerminalHeight += dir * 5 },
+				reset: func(c *config.Config) { c.UI.TerminalHeight = def.UI.TerminalHeight },
+			},
+			{
 				kind:  settingChoice,
 				label: "Accent color",
 				desc:  "folders, the cursor bar, frames and tabs — and Neovim with its \"accent\" color scheme",

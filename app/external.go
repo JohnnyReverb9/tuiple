@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"os/exec"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,5 +15,8 @@ import (
 // them) switch mouse reporting off when they quit. Without switching it
 // back on here the mouse would stay dead until tuiple restarts.
 func runExternal(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+	// The real terminal, not the wrapper Bubble Tea reads from (see
+	// terminal.Router), which exec would connect through a pipe.
+	cmd.Stdin = os.Stdin
 	return tea.Sequence(tea.ExecProcess(cmd, fn), tea.EnableMouseCellMotion)
 }

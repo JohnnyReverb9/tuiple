@@ -40,6 +40,11 @@ M.defaults = {
   ghost_text = true,
   auto_docs = true,
   signature_help = true,
+  -- Grey whole-line suggestions (config/inline.lua): "off", or "local", from a
+  -- model running on this machine — needs `brew install llama.cpp`, and
+  -- downloads the model (1.6 GB) on the first start.
+  inline_ai = "off",
+  inline_model = "ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF",
 
   -- Languages (LazyVim extras, plus a few servers it has no extra for)
   languages = {
@@ -58,7 +63,30 @@ M.defaults = {
     toml = true,
     markdown = true,
     git = true,
+    -- Offered when such a file is opened (config/more_languages.lua).
+    rust = false,
+    java = false,
+    kotlin = false,
+    dotnet = false,
+    ruby = false,
+    dart = false,
+    swift = false,
+    vue = false,
+    svelte = false,
+    twig = false,
+    xml = false,
+    graphql = false,
+    prisma = false,
+    zig = false,
+    terraform = false,
+    elixir = false,
+    scala = false,
+    haskell = false,
+    r = false,
   },
+  -- What files with an extension are, as on the IDE's File Types page:
+  -- { inc = "php" }. PHP is also recognised by its opening tag.
+  file_types = {},
   php_lsp = "intelephense", -- "intelephense" | "phpactor"
   python_lsp = "basedpyright", -- "basedpyright" | "pyright"
 }
@@ -114,6 +142,22 @@ M.language_extras = {
   toml = { "lang.toml" },
   markdown = { "lang.markdown" },
   git = { "lang.git" },
+  rust = { "lang.rust" },
+  java = { "lang.java" },
+  kotlin = { "lang.kotlin" },
+  dotnet = { "lang.dotnet" },
+  ruby = { "lang.ruby" },
+  dart = { "lang.dart" },
+  vue = { "lang.vue" },
+  svelte = { "lang.svelte" },
+  twig = { "lang.twig" },
+  prisma = { "lang.prisma" },
+  zig = { "lang.zig" },
+  terraform = { "lang.terraform" },
+  elixir = { "lang.elixir" },
+  scala = { "lang.scala" },
+  haskell = { "lang.haskell" },
+  r = { "lang.r" },
 }
 
 -- Lazy specs importing the extras of the enabled languages.

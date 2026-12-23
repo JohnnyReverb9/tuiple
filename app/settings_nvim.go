@@ -63,6 +63,14 @@ func (h SettingsPopup) nvimRows() []settingRow {
 
 	cursor := choice("Cursor in insert mode", "a block everywhere, or a thin bar while typing",
 		config.NvimCursors, func(s *config.NvimSettings) *string { return &s.InsertCursor })
+	inline := choice("Whole-line suggestions", "", config.NvimInlineAIs,
+		func(s *config.NvimSettings) *string { return &s.InlineAI })
+	inline.dyn = func(config.Config) string {
+		if nv.InlineAI == "local" {
+			return "grey, Tab takes the line; a model on this Mac: brew install llama.cpp, 1.6 GB download on first start"
+		}
+		return "grey suggestions for the rest of the line, like PhpStorm's; local: made on this Mac, no code leaves it"
+	}
 	keyboard := choice("Keys", "", config.NvimKeys, func(s *config.NvimSettings) *string { return &s.Keys })
 	keyboard.value = func(config.Config) string {
 		if nv.Keys == "jetbrains" {
@@ -155,12 +163,13 @@ func (h SettingsPopup) nvimRows() []settingRow {
 			func(s *config.NvimSettings) *bool { return &s.AutoDocs }),
 		toggle("Parameter hints", "the signature while typing a call's arguments",
 			func(s *config.NvimSettings) *bool { return &s.SignatureHelp }),
+		inline,
 	)
 
 	rows = append(rows, section("Languages  (servers install on the next start)")...)
-	for _, l := range config.NvimLanguages {
+	language := func(l config.NvimLanguage) settingRow {
 		key := l.Key
-		rows = append(rows, settingRow{
+		return settingRow{
 			kind:  settingToggle,
 			label: l.Label,
 			desc:  "language server, formatter, linter and debugger for " + l.Label,
@@ -171,7 +180,12 @@ func (h SettingsPopup) nvimRows() []settingRow {
 			resetTo: func() error {
 				return save(func(s *config.NvimSettings) { s.Languages[key] = def.Languages[key] })
 			},
-		})
+		}
+	}
+	for _, l := range config.NvimLanguages {
+		if !l.More {
+			rows = append(rows, language(l))
+		}
 	}
 	php := choice("PHP server", "intelephense is closest to PhpStorm's analysis; phpactor is fully open source",
 		config.NvimPHPLSPs, func(s *config.NvimSettings) *string { return &s.PHPLSP })
@@ -180,6 +194,13 @@ func (h SettingsPopup) nvimRows() []settingRow {
 		config.NvimPythonLSPs, func(s *config.NvimSettings) *string { return &s.PythonLSP })
 	py.muted = !nv.Languages["python"]
 	rows = append(rows, php, py)
+
+	rows = append(rows, section("More languages  (Neovim offers each when you open such a file)")...)
+	for _, l := range config.NvimLanguages {
+		if l.More {
+			rows = append(rows, language(l))
+		}
+	}
 
 	rows = append(rows,
 		settingRow{kind: settingInfo},

@@ -248,7 +248,9 @@ const containerShellScript = `if command -v bash >/dev/null 2>&1; then exec bash
 
 // containerShellCmd is `docker exec -it <container> <shell>`.
 func containerShellCmd(sv Service) *exec.Cmd {
-	return exec.Command("docker", "exec", "-it", sv.ID, "sh", "-c", containerShellScript)
+	cmd := exec.Command("docker", "exec", "-it", sv.ID, "sh", "-c", containerShellScript)
+	cmd.Stdin = os.Stdin // the terminal itself, not what Bubble Tea reads through
+	return cmd
 }
 
 // containerShell hands the terminal to a shell inside the container, the

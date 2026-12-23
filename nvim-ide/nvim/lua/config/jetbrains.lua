@@ -187,6 +187,9 @@ end
 
 -- To the end of the next word, or the start of the previous one.
 function M.word(dir)
+  if dir > 0 and fn.mode() == "i" and require("config.inline").accept_word() then
+    return -- a word of the grey suggestion
+  end
   local row, col = unpack(api.nvim_win_get_cursor(0))
   local line = api.nvim_get_current_line()
   if dir > 0 then
@@ -513,9 +516,6 @@ local function shortcuts()
   add({ "<S-D-]>", "<D-}>" }, "<Cmd>BufferLineCycleNext<CR>", "Next editor tab")
   add("<D-l>", M.go_to_line, "Go to line")
   add("<D-n>", vim.lsp.buf.code_action, "Generate / intention actions")
-  add({ "<S-D-p>", "<D-P>" }, function()
-    Snacks.picker.smart({ title = "Search everywhere" })
-  end, "Search everywhere: open, recent and project files")
   for lhs, m in pairs({ ["<D-1>"] = "<M-1>", ["<D-9>"] = "<M-9>", ["<D-k>"] = "<M-9>" }) do
     map({ "n", "i", "s" }, lhs, m, { remap = true, desc = lhs == "<D-1>" and "Project tree" or "Commit (lazygit)" })
   end

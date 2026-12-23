@@ -1,7 +1,13 @@
--- Languages LazyVim has no extra for: HTML, CSS, Emmet, shell.
+-- Languages LazyVim has no extra for: HTML, CSS, Emmet, shell, XML, GraphQL, Swift.
 -- Go, Python, PHP, JS/TS, C/C++ and friends are LazyVim extras, imported
 -- in config/lazy.lua for the languages switched on in settings.json.
 local langs = require("config.ide").settings.languages
+
+-- Template languages are HTML to the servers that only know HTML.
+local templates = { smarty = true, blade = true, twig = true, templ = true }
+local function as_html(_, filetype)
+  return templates[filetype] and "html" or filetype
+end
 
 return {
   {
@@ -32,13 +38,41 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
-        html = { enabled = langs.web, filetypes = { "html", "templ", "blade" } },
+        html = {
+          enabled = langs.web,
+          filetypes = { "html", "templ", "blade", "smarty", "twig" },
+          get_language_id = as_html,
+        },
         cssls = { enabled = langs.web },
         emmet_language_server = {
           enabled = langs.web,
-          filetypes = { "html", "css", "scss", "javascriptreact", "typescriptreact", "php", "blade", "vue" },
+          filetypes = {
+            "html",
+            "css",
+            "scss",
+            "javascriptreact",
+            "typescriptreact",
+            "php",
+            "blade",
+            "vue",
+            "smarty",
+            "twig",
+          },
+          get_language_id = as_html,
         },
         bashls = { enabled = langs.shell },
+        lemminx = { enabled = langs.xml },
+        graphql = { enabled = langs.graphql },
+        sourcekit = { enabled = langs.swift, mason = false }, -- comes with Xcode
+        -- PHP with other extensions is part of the project too; without
+        -- this its classes and functions are not in the index.
+        intelephense = {
+          settings = {
+            intelephense = {
+              files = { associations = { "*.php", "*.phtml", "*.inc", "*.module", "*.do" } },
+            },
+          },
+        },
       },
     },
   },

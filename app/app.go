@@ -279,6 +279,9 @@ type Model struct {
 	// tagsPopup sets Finder tags (#).
 	tagsPopup tagsPopup
 
+	// terminal is the shell under the files (Option+F12).
+	terminal terminalPane
+
 	// watcher reports changes to the shown directories the moment they
 	// happen (nil where the system cannot, and polling carries on);
 	// watching is the set it watches now, as one string.
@@ -443,10 +446,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = tea.Batch(cmd, model.gitRefreshCmd())
 	}
 	model.updateWatch()
+	model.syncTerminal()
 	return model, cmd
 }
 
 func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if next, cmd, ok := m.terminalMsg(msg); ok {
+		return next, cmd
+	}
+
 	// A Cmd shortcut sent by the terminal as an escape sequence. It asks
 	// for an action directly, so it only applies while the panels have
 	// the keyboard — a popup or a prompt is reading its own keys.
@@ -638,6 +646,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			msg = local
+		} else if !m.showHelp {
+			next, cmd, handled := m.terminalMouse(mouse)
+			if handled {
+				return next, cmd
+			}
+			m = next
 		}
 	}
 
@@ -1249,6 +1263,10 @@ func (m Model) View() string {
 
 	content := lipgloss.JoinHorizontal(lipgloss.Top, panels...)
 
+	if m.terminal.open && m.terminal.term != nil {
+		content += "\n" + m.renderTerminal()
+	}
+
 	if box, x, y, ok := m.topPopup(); ok {
 		content = floatOver(content, box, m.width, x, y)
 	}
@@ -1274,7 +1292,7 @@ func (m Model) View() string {
 // click hit, so it must be set on the models themselves, not on a copy
 // made for drawing.
 func (m *Model) sizePopups() {
-	contentH := m.contentHeight()
+	contentH := m.areaHeight()
 	m.searchOverlay.SetSize(m.searchWidth(), contentH)
 	m.gitOverlay.SetSize(m.width*4/5, contentH)
 	m.branchesPopup.SetSize(m.width*3/5, contentH*3/4)
@@ -1289,7 +1307,7 @@ func (m *Model) sizePopups() {
 
 func (m Model) topPopup() (box string, x, y int, ok bool) {
 	m.sizePopups()
-	contentH := m.contentHeight()
+	contentH := m.areaHeight()
 	atTop := false
 	if m.searchOverlay.IsActive() {
 		box = m.searchOverlay.View()
@@ -1456,9 +1474,10 @@ func (m *Model) cyclePanel(dir int) {
 }
 
 func (m *Model) updateFocus() {
-	m.sidebar.SetFocused(m.active == panelSidebar)
-	m.filelist.SetFocused(m.active == panelFileList)
-	m.preview.SetFocused(m.active == panelPreview)
+	files := !m.terminal.focused
+	m.sidebar.SetFocused(files && m.active == panelSidebar)
+	m.filelist.SetFocused(files && m.active == panelFileList)
+	m.preview.SetFocused(files && m.active == panelPreview)
 }
 
 func (m *Model) updateSizes() {
@@ -1471,8 +1490,8 @@ func (m *Model) updateSizes() {
 	// The quick-open popups scroll and lay out their preview by their
 	// own height, so they must know it while handling keys — not only
 	// in View, which works on a copy.
-	m.searchOverlay.SetSize(m.searchWidth(), contentH)
-	m.picker.SetSize(m.width, contentH)
+	m.searchOverlay.SetSize(m.searchWidth(), m.areaHeight())
+	m.picker.SetSize(m.width, m.areaHeight())
 	m.updateFocus()
 }
 
@@ -1511,7 +1530,17 @@ func (m Model) searchWidth() int {
 	return min(m.width-4, max(m.width*3/4, 70))
 }
 
+// contentHeight is the height of the three panels.
 func (m Model) contentHeight() int {
+	if m.terminal.open {
+		return max(1, m.areaHeight()-1-m.terminalRows())
+	}
+	return m.areaHeight()
+}
+
+// areaHeight is what the panels share with the terminal under them, and
+// what popups are placed in.
+func (m Model) areaHeight() int {
 	// [tab strip] + breadcrumb + rule + content + rule + status bar
 	return max(1, m.height-m.chromeTop()-2)
 }

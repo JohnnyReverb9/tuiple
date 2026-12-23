@@ -43,11 +43,17 @@ type NvimSettings struct {
 	GhostText     bool   `json:"ghost_text"`
 	AutoDocs      bool   `json:"auto_docs"`
 	SignatureHelp bool   `json:"signature_help"`
+	// InlineAI is where grey whole-line suggestions come from: "off", or
+	// "local" for a model running on this machine (InlineModel).
+	InlineAI    string `json:"inline_ai"`
+	InlineModel string `json:"inline_model,omitempty"`
 
 	// Languages
 	Languages map[string]bool `json:"languages"`
 	PHPLSP    string          `json:"php_lsp"`    // intelephense | phpactor
 	PythonLSP string          `json:"python_lsp"` // basedpyright | pyright
+	// FileTypes says what files with an extension are: {"inc": "php"}.
+	FileTypes map[string]string `json:"file_types,omitempty"`
 
 	// Projects overrides some settings per project, keyed by the
 	// repository's top-level directory.
@@ -97,27 +103,51 @@ func (s *NvimSettings) SetProject(root string, p NvimProject) {
 	s.Projects[root] = p
 }
 
-// NvimLanguage is one language switch on the Neovim tab.
-type NvimLanguage struct{ Key, Label string }
+// NvimLanguage is one language switch on the Neovim tab. The ones marked
+// More are off until asked for: Neovim offers each when such a file is
+// opened for the first time.
+type NvimLanguage struct {
+	Key, Label string
+	More       bool
+}
 
 // NvimLanguages lists the language switches in display order. The keys
 // match `languages` in ide.lua.
 var NvimLanguages = []NvimLanguage{
-	{"go", "Go"},
-	{"python", "Python"},
-	{"php", "PHP"},
-	{"typescript", "JavaScript / TypeScript"},
-	{"web", "HTML / CSS / Emmet"},
-	{"tailwind", "Tailwind CSS"},
-	{"c", "C / C++ / CMake"},
-	{"shell", "Shell"},
-	{"sql", "SQL"},
-	{"docker", "Docker"},
-	{"json", "JSON"},
-	{"yaml", "YAML"},
-	{"toml", "TOML"},
-	{"markdown", "Markdown"},
-	{"git", "Git files"},
+	{"go", "Go", false},
+	{"python", "Python", false},
+	{"php", "PHP", false},
+	{"typescript", "JavaScript / TypeScript", false},
+	{"web", "HTML / CSS / Emmet", false},
+	{"tailwind", "Tailwind CSS", false},
+	{"c", "C / C++ / CMake", false},
+	{"shell", "Shell", false},
+	{"sql", "SQL", false},
+	{"docker", "Docker", false},
+	{"json", "JSON", false},
+	{"yaml", "YAML", false},
+	{"toml", "TOML", false},
+	{"markdown", "Markdown", false},
+	{"git", "Git files", false},
+	{"rust", "Rust", true},
+	{"java", "Java", true},
+	{"kotlin", "Kotlin", true},
+	{"dotnet", "C# / F#", true},
+	{"ruby", "Ruby", true},
+	{"dart", "Dart / Flutter", true},
+	{"swift", "Swift", true},
+	{"vue", "Vue", true},
+	{"svelte", "Svelte", true},
+	{"twig", "Twig", true},
+	{"xml", "XML", true},
+	{"graphql", "GraphQL", true},
+	{"prisma", "Prisma", true},
+	{"zig", "Zig", true},
+	{"terraform", "Terraform", true},
+	{"elixir", "Elixir", true},
+	{"scala", "Scala", true},
+	{"haskell", "Haskell", true},
+	{"r", "R", true},
 }
 
 // Choice lists for the Neovim tab, in stepping order.
@@ -134,6 +164,7 @@ var (
 	NvimMargins      = []int{0, 80, 100, 120}
 	NvimTabWidths    = []int{2, 4, 8}
 	NvimEnterAccepts = []string{"after_arrows", "always", "never"}
+	NvimInlineAIs    = []string{"off", "local"}
 	NvimPHPLSPs      = []string{"intelephense", "phpactor"}
 	NvimPythonLSPs   = []string{"basedpyright", "pyright"}
 )
@@ -142,7 +173,7 @@ var (
 func NvimDefaults() NvimSettings {
 	langs := make(map[string]bool, len(NvimLanguages))
 	for _, l := range NvimLanguages {
-		langs[l.Key] = true
+		langs[l.Key] = !l.More
 	}
 	return NvimSettings{
 		Colorscheme:   "accent",
@@ -159,6 +190,7 @@ func NvimDefaults() NvimSettings {
 		GhostText:     true,
 		AutoDocs:      true,
 		SignatureHelp: true,
+		InlineAI:      "off",
 		Languages:     langs,
 		PHPLSP:        "intelephense",
 		PythonLSP:     "basedpyright",

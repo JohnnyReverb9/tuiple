@@ -19,6 +19,9 @@ func (m Model) quit() (Model, tea.Cmd) {
 		m.watcher.Close()
 		m.watcher = nil
 	}
+	if m.terminal.term != nil {
+		m.terminal.term.Close()
+	}
 	CleanupPendingDeletes()
 	m.writeExitCwd()
 	m.saveSession()
