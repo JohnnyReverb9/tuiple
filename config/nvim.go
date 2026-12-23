@@ -23,12 +23,13 @@ type NvimSettings struct {
 	Margin       int    `json:"margin"` // right-margin column, 0 = none
 
 	// Editing
-	TabWidth     int  `json:"tab_width"`
-	ExpandTab    bool `json:"expand_tab"`
-	Wrap         bool `json:"wrap"`
-	Autosave     bool `json:"autosave"`
-	Clipboard    bool `json:"clipboard"`
-	FormatOnSave bool `json:"format_on_save"`
+	Keys         string `json:"keys"` // vim | jetbrains
+	TabWidth     int    `json:"tab_width"`
+	ExpandTab    bool   `json:"expand_tab"`
+	Wrap         bool   `json:"wrap"`
+	Autosave     bool   `json:"autosave"`
+	Clipboard    bool   `json:"clipboard"`
+	FormatOnSave bool   `json:"format_on_save"`
 	// FormatAlways formats on save even where the project declares no
 	// formatter (nvim-ide/nvim/lua/config/style.lua has the list of
 	// files that count); off, only projects that declare one are.
@@ -129,6 +130,7 @@ var (
 	}
 	NvimLineNumbers  = []string{"absolute", "relative", "off"}
 	NvimCursors      = []string{"block", "bar"}
+	NvimKeys         = []string{"vim", "jetbrains"}
 	NvimMargins      = []int{0, 80, 100, 120}
 	NvimTabWidths    = []int{2, 4, 8}
 	NvimEnterAccepts = []string{"after_arrows", "always", "never"}
@@ -147,6 +149,7 @@ func NvimDefaults() NvimSettings {
 		LineNumbers:   "absolute",
 		InsertCursor:  "block",
 		Cursorline:    true,
+		Keys:          "vim",
 		TabWidth:      4,
 		Autosave:      true,
 		Clipboard:     true,

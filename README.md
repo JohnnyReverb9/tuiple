@@ -407,7 +407,8 @@ the log, the recent list and the session follow it.
 
 When the editor is `nvim` with the [nvim-ide](nvim-ide/README.md) config from
 this repository, a seventh section, **Neovim**, sets up the editor itself —
-colour scheme, line numbers, tabs, completion, which languages get a server —
+Vim or JetBrains keys (no modes: type, Shift+arrows select, Cmd+C / X / V), colour
+scheme, line numbers, tabs, completion, which languages get a server —
 in `~/.config/nvim-ide/settings.json`, read by Neovim on its next start.
 Inside a git repository an eighth one, **Project**, overrides format on save
 and style checks (off / project config / always) for that repository alone —

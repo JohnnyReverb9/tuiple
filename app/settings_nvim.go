@@ -61,14 +61,33 @@ func (h SettingsPopup) nvimRows() []settingRow {
 		return []settingRow{{kind: settingInfo}, {kind: settingInfo, label: title}}
 	}
 
+	cursor := choice("Cursor in insert mode", "a block everywhere, or a thin bar while typing",
+		config.NvimCursors, func(s *config.NvimSettings) *string { return &s.InsertCursor })
+	keyboard := choice("Keys", "", config.NvimKeys, func(s *config.NvimSettings) *string { return &s.Keys })
+	keyboard.value = func(config.Config) string {
+		if nv.Keys == "jetbrains" {
+			return "JetBrains"
+		}
+		return "Vim"
+	}
+	keyboard.dyn = func(config.Config) string {
+		if nv.Keys == "jetbrains" {
+			return "no modes: just type; Shift+arrows select, Cmd+C / X / V / G / W work as in the IDE (:VimKeys for Vim)"
+		}
+		return "Vim's modes, with the IDE shortcuts on top"
+	}
+	if nv.Keys == "jetbrains" {
+		cursor.muted = true
+		cursor.desc = "always a bar with JetBrains keys"
+	}
+
 	rows := []settingRow{{kind: settingInfo, label: "Look"}}
 	rows = append(rows,
 		choice("Color scheme", "accent follows tuiple's accent colour (Layout tab); terracotta, tokyonight, catppuccin, habamax",
 			config.NvimColorschemes, func(s *config.NvimSettings) *string { return &s.Colorscheme }),
 		choice("Line numbers", "absolute like the IDE gutter, relative for vim jumps (5j), or none",
 			config.NvimLineNumbers, func(s *config.NvimSettings) *string { return &s.LineNumbers }),
-		choice("Cursor in insert mode", "a block everywhere, or a thin bar while typing",
-			config.NvimCursors, func(s *config.NvimSettings) *string { return &s.InsertCursor }),
+		cursor,
 		toggle("Highlight current line", "a band behind the line the cursor is on",
 			func(s *config.NvimSettings) *bool { return &s.Cursorline }),
 		number("Right margin line", "a vertical guide at this column",
@@ -82,6 +101,7 @@ func (h SettingsPopup) nvimRows() []settingRow {
 
 	rows = append(rows, section("Editing")...)
 	rows = append(rows,
+		keyboard,
 		number("Tab width", "columns per indent level; formatters still follow each language's style",
 			config.NvimTabWidths, strconv.Itoa, func(s *config.NvimSettings) *int { return &s.TabWidth }),
 		settingRow{

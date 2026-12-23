@@ -184,10 +184,6 @@ func syncTerminalColors(accent string, follow bool, appearance string) error {
 	if len(profiles) == 0 {
 		return nil
 	}
-	profile, ok := profiles[0].(map[string]any)
-	if !ok {
-		return nil
-	}
 	want := map[string]any{}
 	if follow {
 		// Each mode gets the variant the appearance asks for: auto puts the
@@ -211,16 +207,24 @@ func syncTerminalColors(accent string, follow bool, appearance string) error {
 	for k := range terracottaTerminal {
 		managed = append(managed, k+itermLight, k+itermDark)
 	}
-	for _, key := range managed {
-		old, had := profile[key]
-		nv, has := want[key]
-		switch {
-		case has && (!had || !sameColor(old, nv)):
-			profile[key] = nv
-			changed = true
-		case !has && had:
-			delete(profile, key)
-			changed = true
+	// Two profiles: the shell's, and the one Neovim switches to for its
+	// Cmd keys. They have to look the same.
+	for _, p := range profiles {
+		profile, ok := p.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, key := range managed {
+			old, had := profile[key]
+			nv, has := want[key]
+			switch {
+			case has && (!had || !sameColor(old, nv)):
+				profile[key] = nv
+				changed = true
+			case !has && had:
+				delete(profile, key)
+				changed = true
+			}
 		}
 	}
 	if !changed {

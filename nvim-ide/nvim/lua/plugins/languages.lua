@@ -147,6 +147,8 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       diagnostics = {
+        -- With JetBrains keys insert mode never ends, so neither would the wait.
+        update_in_insert = require("config.ide").settings.keys == "jetbrains",
         virtual_text = {
           severity = { min = vim.diagnostic.severity.WARN },
         },

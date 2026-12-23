@@ -75,12 +75,12 @@ def paint(scheme):
     if not PROFILE.exists():
         sys.exit(f"no profile at {PROFILE} — run nvim-ide/install.sh first")
     data = json.loads(PROFILE.read_text())
-    profile = data["Profiles"][0]
-    for key in [k for k in profile if is_color_key(k)]:
-        del profile[key]
-    if scheme:
-        for key, value in scheme.items():
-            profile[key + SUFFIX] = color(value)
+    for profile in data["Profiles"]:  # the shell's and the editor's look the same
+        for key in [k for k in profile if is_color_key(k)]:
+            del profile[key]
+        if scheme:
+            for key, value in scheme.items():
+                profile[key + SUFFIX] = color(value)
     tmp = PROFILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     tmp.replace(PROFILE)

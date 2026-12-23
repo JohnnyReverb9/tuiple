@@ -1,11 +1,15 @@
-"""Build the iTerm2 dynamic profile and the zsh key bindings from keys.tsv.
+"""Build the iTerm2 dynamic profiles and the zsh key bindings from keys.tsv.
 
 The profile inherits everything from the current default iTerm2 profile and
 adds Cmd/Option/F-key mappings that send CSI-u sequences Neovim reads as
 <D-…>/<M-…>. A dynamic profile's "Keyboard Map" replaces the parent's whole
 map, so the parent's own mappings are copied in first.
 
-usage: make_profile.py keys.tsv profile.json cmd-keys.zsh
+A second profile, the same but for the keys of editor-keys.tsv, is what
+Neovim switches the session to while it runs with JetBrains keys: Cmd+C or
+Cmd+W then reach the editor, and stay iTerm2's own everywhere else.
+
+usage: make_profile.py keys.tsv profile.json cmd-keys.zsh   (editor-keys.tsv is read from beside keys.tsv)
 """
 
 import json
@@ -15,6 +19,8 @@ from pathlib import Path
 
 GUID = "6F1A3C2E-9D4B-4E7A-8C55-1D2E3F4A5B6C"
 NAME = "nvim IDE"
+EDITOR_GUID = "6F1A3C2E-9D4B-4E7A-8C55-1D2E3F4A5B6D"
+EDITOR_NAME = "nvim IDE editor"
 ACTION_ESCAPE_SEQUENCE = 10
 PREFS = Path.home() / "Library/Preferences/com.googlecode.iterm2.plist"
 
@@ -27,6 +33,27 @@ def read_keys(path):
         key, seq, widget, desc = line.split("\t")
         rows.append((key, seq, widget, desc))
     return rows
+
+
+def read_editor_keys(path):
+    lines = Path(path).read_text().splitlines()
+    return [line.split("\t")[:2] for line in lines if line.strip() and not line.startswith("#")]
+
+
+# With the Russian layout on, iTerm2 looks a keystroke up by its Cyrillic letter.
+CYRILLIC = dict(zip("qwertyuiop[]asdfghjklzxcvbnm{}", "йцукенгшщзхъфывапролдячсмитьХЪ"))
+CYRILLIC.update({k.upper(): v.upper() for k, v in CYRILLIC.items() if k.isalpha()})
+
+
+def bind(keymap, keys):
+    """Adds (keystroke, sequence) pairs, for both keyboard layouts."""
+    for key, seq in keys:
+        code, mods = key.split("-")
+        keymap[key] = {"Action": ACTION_ESCAPE_SEQUENCE, "Text": seq}
+        twin = CYRILLIC.get(chr(int(code, 16)))
+        if twin:
+            keymap[f"{ord(twin):#x}-{mods}"] = {"Action": ACTION_ESCAPE_SEQUENCE, "Text": seq}
+    return keymap
 
 
 def parent_profile():
@@ -45,9 +72,7 @@ def main(keys_path, profile_path, zsh_path):
     rows = read_keys(keys_path)
     parent = parent_profile()
 
-    keymap = dict(parent.get("Keyboard Map", {}))
-    for key, seq, _, desc in rows:
-        keymap[key] = {"Action": ACTION_ESCAPE_SEQUENCE, "Text": seq}
+    keymap = bind(dict(parent.get("Keyboard Map", {})), [row[:2] for row in rows])
 
     entry = {
         "Name": NAME,
@@ -63,7 +88,9 @@ def main(keys_path, profile_path, zsh_path):
         entry.update({k: v for k, v in old.items() if "Color" in k})
     except (OSError, ValueError, KeyError, IndexError):
         pass
-    profile = {"Profiles": [entry]}
+    editor_keys = read_editor_keys(Path(keys_path).with_name("editor-keys.tsv"))
+    editor = {**entry, "Name": EDITOR_NAME, "Guid": EDITOR_GUID, "Keyboard Map": bind(dict(keymap), editor_keys)}
+    profile = {"Profiles": [entry, editor]}
     Path(profile_path).parent.mkdir(parents=True, exist_ok=True)
     Path(profile_path).write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n")
 

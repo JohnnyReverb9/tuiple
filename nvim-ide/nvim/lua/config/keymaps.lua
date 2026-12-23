@@ -163,3 +163,10 @@ map(n, "<F8>", dap("step_over"), { desc = "Debug: step over" })
 map(n, "<F7>", dap("step_into"), { desc = "Debug: step into" })
 map(n, "<S-F8>", dap("step_out"), { desc = "Debug: step out" })
 map(n, "<D-F8>", dap("toggle_breakpoint"), { desc = "Debug: toggle breakpoint" })
+
+-- JetBrains keys (settings) ---------------------------------------------------------
+
+-- Last: it carries the shortcuts above over to its own two modes.
+if require("config.ide").settings.keys == "jetbrains" then
+  require("config.jetbrains").setup()
+end

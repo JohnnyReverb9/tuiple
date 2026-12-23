@@ -63,6 +63,10 @@ return {
     opts = {
       explorer = { replace_netrw = true },
       picker = {
+        -- With JetBrains keys one Esc closes a list, as in the IDE.
+        win = require("config.ide").settings.keys == "jetbrains" and {
+          input = { keys = { ["<Esc>"] = { "close", mode = { "n", "i" } } } },
+        } or nil,
         sources = {
           explorer = { hidden = true },
           files = { hidden = true },

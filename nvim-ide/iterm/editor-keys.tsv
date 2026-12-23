@@ -1,0 +1,35 @@
+# Keys passed on only while Neovim runs with JetBrains keys (profile "nvim IDE editor",
+# switched to by nvim/lua/config/iterm.lua); in a shell they stay iTerm2's own.
+# iTerm2 keystroke	escape sequence sent (after ESC)	what it is
+0x63-0x100000	[99;9u	Cmd+C  copy
+0x43-0x120000	[99;10u	Cmd+Shift+C  copy path
+0x63-0x120000	[99;10u	Cmd+Shift+C  copy path
+0x78-0x100000	[120;9u	Cmd+X  cut
+0x67-0x100000	[103;9u	Cmd+G  next occurrence
+0x47-0x120000	[103;10u	Cmd+Shift+G  previous occurrence
+0x67-0x120000	[103;10u	Cmd+Shift+G  previous occurrence
+0x6b-0x100000	[107;9u	Cmd+K  commit
+0x4b-0x120000	[107;10u	Cmd+Shift+K  push
+0x6b-0x120000	[107;10u	Cmd+Shift+K  push
+0x6c-0x100000	[108;9u	Cmd+L  go to line
+0x6e-0x100000	[110;9u	Cmd+N  generate
+0x50-0x120000	[112;10u	Cmd+Shift+P  search everywhere
+0x70-0x120000	[112;10u	Cmd+Shift+P  search everywhere
+0x74-0x100000	[116;9u	Cmd+T  update project
+0x77-0x100000	[119;9u	Cmd+W  close file
+0x31-0x100000	[49;9u	Cmd+1  project tree
+0x39-0x100000	[57;9u	Cmd+9  git
+0x7b-0x120000	[91;10u	Cmd+Shift+[  previous editor tab
+0x5b-0x120000	[91;10u	Cmd+Shift+[  previous editor tab
+0x7d-0x120000	[93;10u	Cmd+Shift+]  next editor tab
+0x5d-0x120000	[93;10u	Cmd+Shift+]  next editor tab
+0xf702-0x280000	[1;3D	Option+Left  word left
+0xf703-0x280000	[1;3C	Option+Right  word right
+0xf702-0x2a0000	[1;4D	Option+Shift+Left  select word left
+0xf703-0x2a0000	[1;4C	Option+Shift+Right  select word right
+0xf702-0x300000	[1;9D	Cmd+Left  line start
+0xf703-0x300000	[1;9C	Cmd+Right  line end
+0xf702-0x320000	[1;10D	Cmd+Shift+Left  select to line start
+0xf703-0x320000	[1;10C	Cmd+Shift+Right  select to line end
+0xf728-0x0	[3~	Del  delete forward
+0xf728-0x80000	[3;3~	Option+Del  delete to word end

@@ -3,6 +3,7 @@
 LazyVim with PhpStorm-style controls (macOS keymap) and Tab completion.
 Vim motions, the `<leader>` menus and every LazyVim default stay as they are:
 the IDE shortcuts live on Cmd, Option and the F-keys, which vim itself leaves alone.
+Coming from PhpStorm and not after Vim at all? See [JetBrains keys](#jetbrains-keys).
 
 ## Install
 
@@ -115,6 +116,43 @@ picked directly as the scheme.
 Switching a language off drops its LazyVim extra (server, formatter,
 linter, debugger); switching it on installs them on the next start.
 
+## JetBrains keys
+
+`"keys": "jetbrains"` — **Keys** on tuiple's Neovim tab — turns Vim's modes off. A
+file is always ready for typing, a selection is replaced by what you type or
+paste, and deleted text never ends up in the clipboard. All the shortcuts below
+work, over a selection too, and these join them:
+
+| Key | |
+| --- | --- |
+| `Shift`+arrows, mouse | select |
+| `Option+←/→`, `Cmd+←/→` | by word / to the edge of the line; with `Shift` they select |
+| `Option+Backspace` | delete word |
+| `Cmd+C` / `Cmd+X` / `Cmd+V` | copy / cut / paste; without a selection, the whole line |
+| `Tab` / `Shift+Tab` | indent / unindent the selection |
+| `Cmd+G` / `Cmd+Shift+G` | next / previous occurrence |
+| `Cmd+L` | go to line |
+| `Cmd+Shift+P` | search everywhere (a terminal cannot see a double Shift) |
+| `Cmd+W` | close the file; the last one closes Neovim |
+| `Cmd+Shift+[` / `]` | previous / next editor tab |
+| `Cmd+1` / `Cmd+9` | project tree / git |
+| `Cmd+T` | update project (`git pull`) |
+| `Cmd+K` / `Cmd+Shift+K` | commit (lazygit) / push, after showing the commits |
+| `Cmd+N` | generate / intention actions |
+| `Cmd+Shift+C` | copy the file's path |
+
+Vim is one key away: `Ctrl+O` runs a single normal-mode command, and `:VimKeys`
+(also in Find Action) brings the modes back until it is run again.
+
+`Cmd+C`, `Cmd+W`, `Cmd+T` and the like belong to iTerm2 in a shell. The installer
+makes a second profile, **"nvim IDE editor"**, that looks the same and passes them
+on; Neovim switches the session to it while it runs and back when it leaves. After
+updating from a version without it, write the profiles again:
+
+```bash
+python3 iterm/make_profile.py iterm/keys.tsv "$HOME/Library/Application Support/iTerm2/DynamicProfiles/nvim-ide.json" "$HOME/.config/nvim-ide/cmd-keys.zsh"
+```
+
 ## Completion
 
 | Key | |
@@ -176,6 +214,8 @@ Everything else is stock LazyVim: `Space` opens the which-key menu
 ## Where things are
 
 - `nvim/lua/config/keymaps.lua` — the PhpStorm key layer
+- `nvim/lua/config/jetbrains.lua` — JetBrains keys: editing without modes
+- `nvim/lua/config/iterm.lua` — switching to the editor's iTerm2 profile and back
 - `nvim/lua/config/style.lua` — code style and indentation per project
 - `nvim/lua/plugins/completion.lua` — completion behaviour (blink.cmp)
 - `nvim/lua/plugins/languages.lua` — HTML/CSS/Emmet/bash; other languages are LazyVim extras chosen in the settings
@@ -183,4 +223,5 @@ Everything else is stock LazyVim: `Space` opens the which-key menu
 - `nvim/lua/config/options.lua` — options, most of them from the settings
 - `nvim/.markdownlint.yaml` — Markdown lint rules (line-length warnings off)
 - `iterm/keys.tsv` — which keys iTerm2 sends to Neovim; rerun `install.sh` after editing it
+- `iterm/editor-keys.tsv` — the ones it sends only while Neovim runs with JetBrains keys
 - `iterm/colors.py`, `iterm/Terracotta.itermcolors` — the Terracotta terminal colours

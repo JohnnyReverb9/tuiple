@@ -43,7 +43,9 @@ opt.colorcolumn = ide.margin > 0 and tostring(ide.margin) or ""
 opt.wrap = ide.wrap
 opt.mouse = "a"
 opt.mousemoveevent = true
-opt.clipboard = ide.clipboard and "unnamedplus" or "" -- (settings) macOS clipboard
+-- (settings) macOS clipboard. With JetBrains keys only Cmd+C and Cmd+X fill it:
+-- text deleted or typed over must not push out what was copied.
+opt.clipboard = ide.clipboard and ide.keys ~= "jetbrains" and "unnamedplus" or ""
 opt.confirm = true
 opt.updatetime = 200
 opt.timeoutlen = 400

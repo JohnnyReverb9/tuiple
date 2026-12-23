@@ -17,6 +17,9 @@ M.defaults = {
   margin = 0, -- column of the right-margin line; 0 = none
 
   -- Editing
+  -- "vim": Vim's modes with the IDE shortcuts on top. "jetbrains": no modes —
+  -- always typing, Shift+arrows select, Cmd+C / X / V (config/jetbrains.lua).
+  keys = "vim",
   tab_width = 4,
   expand_tab = false, -- false: real tabs
   wrap = false,

@@ -27,6 +27,11 @@ local function select(dir)
   end
 end
 
+-- Whether the cursor is between <?php and ?>, rather than in the HTML around.
+local function in_php_code()
+  return vim.bo.filetype == "php" and vim.fn.search([[\(<?\%(php\|=\)\)\|?>]], "bnWp") == 2
+end
+
 return {
   {
     "saghen/blink.cmp",
@@ -72,6 +77,12 @@ return {
         ["<C-k>"] = { "show_signature", "hide_signature", "fallback" },
       }
 
+      -- With JetBrains keys Shift+Tab unindents; config/jetbrains.lua has it,
+      -- snippet fields included.
+      if ide.keys == "jetbrains" then
+        opts.keymap["<S-Tab>"] = nil
+      end
+
       opts.completion = vim.tbl_deep_extend("force", opts.completion or {}, {
         list = { selection = { preselect = true, auto_insert = false } },
         menu = {
@@ -95,6 +106,16 @@ return {
       })
 
       opts.signature = { enabled = ide.signature_help, window = { border = "rounded" } }
+
+      -- Emmet reads $foo->bar as an abbreviation and outranks the methods.
+      opts.sources.transform_items = function(_, items)
+        if not in_php_code() then
+          return items
+        end
+        return vim.tbl_filter(function(item)
+          return item.client_name ~= "emmet_language_server"
+        end, items)
+      end
 
       -- Words from open buffers are a fallback, not the main act.
       opts.sources.providers = vim.tbl_deep_extend("force", opts.sources.providers or {}, {

@@ -9,6 +9,27 @@ import (
 	"time"
 )
 
+// The profile Neovim switches to must not look different from the shell's.
+func TestTerminalColorsReachBothProfiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nvim-ide.json")
+	t.Setenv("TUIPLE_ITERM_PROFILE", path)
+	os.WriteFile(path, []byte(`{"Profiles":[{"Name":"nvim IDE"},{"Name":"nvim IDE editor"}]}`), 0o644)
+	for _, accent := range []string{"terracotta", "purple"} {
+		if err := syncTerminalColors(accent, true, "auto"); err != nil {
+			t.Fatal(err)
+		}
+		var doc struct{ Profiles []map[string]any }
+		raw, _ := os.ReadFile(path)
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		shell, editor := doc.Profiles[0], doc.Profiles[1]
+		if len(shell) < 5 || len(shell) != len(editor) || !sameColor(shell["Cursor Color (Light)"], editor["Cursor Color (Light)"]) {
+			t.Fatalf("%s: %d colours in one, %d in the other", accent, len(shell), len(editor))
+		}
+	}
+}
+
 func TestTerminalColorsFollowAccent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nvim-ide.json")
 	t.Setenv("TUIPLE_ITERM_PROFILE", path)

@@ -93,6 +93,23 @@ func TestNeovimTabChangesSettingsFile(t *testing.T) {
 	}
 }
 
+func TestNeovimKeysRow(t *testing.T) {
+	path := connectNvim(t)
+	p := NewSettingsPopup()
+	p.SetSize(110, 40)
+	p.Start()
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("7")})
+	p = moveTo(t, p, "Keys")
+	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRight})
+	if !strings.Contains(p.View(), "JetBrains") {
+		t.Fatalf("view:\n%s", p.View())
+	}
+	// The name config/ide.lua knows it by.
+	if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), `"keys": "jetbrains"`) {
+		t.Fatalf("settings file:\n%s", raw)
+	}
+}
+
 // moveTo walks the cursor from the top down to the row labelled label.
 func moveTo(t *testing.T, p SettingsPopup, label string) SettingsPopup {
 	t.Helper()
