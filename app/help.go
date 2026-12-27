@@ -66,7 +66,7 @@ func helpTabs() [helpTabCount]helpTab {
 	// bindings that reach git from the file list come from the keymap.
 	gitLeft := fromKeymap("Git")
 	gitLeft = append(gitLeft,
-		helpCat{"Git panel  (Ctrl+G)", []helpItem{
+		helpCat{"Git panel  (⌘9)", []helpItem{
 			{"Tab / Shift+Tab", "Switch tab (Commit / Log / Stashes)"},
 			{"1 / 2 / 3", "Jump to tab directly"},
 			{"Esc", "Close panel"},
@@ -83,7 +83,7 @@ func helpTabs() [helpTabCount]helpTab {
 			{"P / p / U", "Push / Pull (fetches all first) / Pull with rebase"},
 			{"F", "Fetch all remotes"},
 			{"C / A", "Continue / Abort merge or rebase"},
-			{"/  ·  Ctrl+R", "Filter  ·  Reload"},
+			{"/  ·  ⌘R", "Filter  ·  Reload"},
 			{"i", "git init (outside a repository)"},
 		}},
 	)
@@ -98,7 +98,7 @@ func helpTabs() [helpTabCount]helpTab {
 			{"I", "Add file to .gitignore"},
 			{"H / L", "File history / Blame popup"},
 			{"i", "Focus commit message (Esc to leave)"},
-			{"s  ·  Ctrl+S", "Stash  ·  Commit"},
+			{"s  ·  ⌘S", "Stash  ·  Commit"},
 			{"Ctrl+A", "Amend the last commit (on / off)"},
 		}},
 		{"Log tab  (branch graph)", []helpItem{
@@ -110,7 +110,7 @@ func helpTabs() [helpTabCount]helpTab {
 			{"r", "Reset HEAD here (soft/mixed/hard)"},
 			{"c / v", "Cherry-pick / Revert"},
 			{"b", "Create branch from commit"},
-			{"Ctrl+R", "Reload log"},
+			{"⌘R", "Reload log"},
 		}},
 		{"Branches popup: Remotes / Tags", []helpItem{
 			{"a / e / r / d", "Add / Edit URL / Rename / Remove remote"},
@@ -343,7 +343,7 @@ func (m Model) helpBody() (body []string, leftCats, rightCats []helpCat, searchi
 		body = append(body,
 			theme.Muted.Render("  ⌘ shortcuts reach tuiple through the \"nvim IDE\" iTerm2 profile (nvim-ide/install.sh);"+
 				" the plain keys work everywhere."),
-			theme.Muted.Render("  Every action is also in the palette — Ctrl+P — and can be rebound in the settings file."))
+			theme.Muted.Render("  Every action is also in the palette — ⌘⇧A or Ctrl+P — and can be rebound in the settings file."))
 	}
 	if !searching && m.helpTabIdx == 3 {
 		body = append(body, theme.Muted.Render("  These work inside Neovim, where ⇧F1 shows the same list. F-keys need Fn on a Mac keyboard."))

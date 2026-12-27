@@ -23,6 +23,14 @@ import (
 // reflection; if a later version starts decoding them itself this file
 // simply stops matching anything and the plain keys carry on working.
 
+// popupChords are the Cmd keys that work inside popups, and what the popups
+// call them: commit, reload, and the key of the git panel, which closes it.
+var popupChords = map[string]tea.KeyType{
+	"cmd+s": tea.KeyCtrlS,
+	"cmd+r": tea.KeyCtrlR,
+	"cmd+9": tea.KeyCtrlG,
+}
+
 // chordFromMsg returns the key name ("cmd+shift+o") of a CSI-u message.
 func chordFromMsg(msg tea.Msg) (string, bool) {
 	if msg == nil {

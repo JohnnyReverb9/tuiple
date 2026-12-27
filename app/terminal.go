@@ -336,7 +336,8 @@ func terminalEscapes() [][]byte {
 }
 
 // keySequences is what a terminal sends for a key name: Ctrl+letter and
-// the like, Option+key, and function keys with or without Option.
+// the like, Cmd+key as the iTerm2 profile spells it, Option+key, and
+// function keys with or without Option.
 func keySequences(name string) [][]byte {
 	functionKeys := map[string]string{
 		"f1": "11", "f2": "12", "f3": "13", "f4": "14", "f5": "15", "f6": "17",
@@ -344,6 +345,9 @@ func keySequences(name string) [][]byte {
 	}
 	if c, ok := strings.CutPrefix(name, "ctrl+"); ok && len(c) == 1 {
 		return [][]byte{{c[0] & 0x1f}, fmt.Appendf(nil, "\x1b[%d;5u", c[0])}
+	}
+	if c, ok := strings.CutPrefix(name, "cmd+"); ok && len(c) == 1 {
+		return [][]byte{fmt.Appendf(nil, "\x1b[%d;9u", c[0])}
 	}
 	if c, ok := strings.CutPrefix(name, "alt+"); ok {
 		if n, ok := functionKeys[c]; ok {
@@ -391,7 +395,7 @@ func (m Model) renderTerminal() string {
 		m.terminal.term.View(m.terminal.focused && !m.modalActive())
 }
 
-// terminalKey is "Ctrl+\ files": the first key of an action and what for.
+// terminalKey is "⌘J files": the first key of an action and what for.
 func terminalKey(action keys.Action, what string) string {
 	for _, b := range keys.All() {
 		if b.Action == action && len(b.Keys) > 0 {

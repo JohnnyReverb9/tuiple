@@ -108,7 +108,7 @@ installed), and a preview under the results shows the lines around the match.
 Enter opens the result in the editor, at the matching line; Tab just shows it
 in the list.
 
-`Ctrl+R` lists what the project knows how to run — Makefile targets,
+`Cmd+R` (or `Ctrl+R`) lists what the project knows how to run — Makefile targets,
 `package.json` and `composer.json` scripts, the usual `go` and `cargo` verbs —
 and runs the one you pick in the terminal. `I` is Finder's Get Info.
 
@@ -121,7 +121,7 @@ the way a browser does. Set `files.start_dir` to `last` and the tabs you had
 open come back the next time you start, each as you left it: the cursor on the
 same file, the same sort, hidden files and folders opened in place.
 
-`Ctrl+P` opens the command palette — every action, with the key it is bound
+`Cmd+Shift+A` (or `Ctrl+P`) opens the command palette — every action, with the key it is bound
 to, narrowed as you type — so nothing has to be remembered before it can be
 used. `e` lists recent files and places: what you opened, the projects and
 bookmarks you went to on purpose.
@@ -159,13 +159,13 @@ current directory and picks you back up when you exit.
 your shell, colours, the mouse, and full-screen programs such as `nvim` or `htop`
 inside. It starts in the current directory and keeps running while hidden, so a
 dev server or a test run can stay there while you browse. Every tab has its own:
-switching tabs brings that tab's terminal, and the others go on working. `Ctrl+\` moves the
-focus between the files and the terminal — or click; every other key goes to the
+switching tabs brings that tab's terminal, and the others go on working. `Cmd+J` (or
+`Ctrl+\`) moves the focus between the files and the terminal — or click; every other key goes to the
 shell. The wheel scrolls back, dragging the title changes the height, `exit`
 closes it, and quitting asks first while something runs in it.
 
 Inside a git repository the list gains status markers, the status bar shows the
-branch, and `Ctrl+G` opens a panel for staging, committing (`Ctrl+A` there amends the last
+branch, and `Cmd+9` (or `Ctrl+G`) opens a panel for staging, committing (`Ctrl+A` there amends the last
 commit instead — its message comes back for editing), stashes, blame and
 file history, with a JetBrains-style log: a coloured graph of every branch,
 merges and forks drawn in place, branch and tag labels on their commits, and
@@ -196,7 +196,7 @@ so moving around a large repository never waits on git. A copy or an archive
 can be stopped from that list (`x`), quitting while something runs asks first, and anything that ran longer than ten
 seconds ends with a notification.
 
-`Ctrl+K` is Spotlight for the whole Mac: applications and tuiple's own actions
+`Cmd+Shift+P` (or `Ctrl+K`) is Spotlight for the whole Mac: applications and tuiple's own actions
 narrow as you type, files and folders anywhere in your home come from the
 Spotlight index (milliseconds, nothing is read from disk), and a sum like
 `2*(3+4)` is worked out — Enter copies it.
@@ -266,6 +266,9 @@ what is actually in force.
 
 Press `?` in the app for the full list, `,` for settings.
 
+The `Cmd` keys come through the iTerm2 profile of [nvim-ide](nvim-ide/README.md)
+(`nvim-ide/install.sh --iterm`); in another terminal use the `Ctrl` ones.
+
 Navigation
 
 | Key | |
@@ -275,7 +278,7 @@ Navigation
 | `Backspace` `←` `h` | Up to the parent |
 | `>` / `<` | Expand the folder in place / collapse it |
 | `g` / `G` | Top / bottom |
-| `Ctrl+U` / `Ctrl+D` | Half page up / down |
+| `Option+↑` / `Option+↓`, `Ctrl+U` / `Ctrl+D` | Half page up / down |
 | `~` | Home directory |
 | `:` | Go to path (Tab completes) |
 | `[` / `]` | Back / forward |
@@ -288,7 +291,7 @@ Tabs
 | `t` | New tab here |
 | `T` | Open the folder under the cursor in a new tab |
 | `w` | Close tab |
-| `Ctrl+T` | Reopen the tab just closed |
+| `Cmd+Shift+T`, `Ctrl+T` | Reopen the tab just closed |
 | `{` / `}` | Previous / next tab |
 | `(` / `)` | Move the tab left / right (or drag it on the strip) |
 | `1` … `9` | Jump to that tab |
@@ -298,7 +301,7 @@ Files
 | Key | |
 | --- | --- |
 | `Space` | Mark / unmark |
-| `Ctrl+A` / `*` | Mark everything / invert the marks |
+| `Cmd+A`, `Ctrl+A` / `*` | Mark everything / invert the marks |
 | `Esc` | Clear marks |
 | `c` / `x` / `p` | Copy / cut / paste |
 | `C` | Duplicate |
@@ -310,7 +313,7 @@ Files
 | `s` | Measure the size of marked directories |
 | `I` | Get info |
 | `y` | Copy the path to the clipboard |
-| `O` / `Ctrl+O` | Open with the default app / reveal in Finder |
+| `O` / `Cmd+Shift+R`, `Ctrl+O` | Open with the default app / reveal in Finder |
 | `u` / `U` | Undo / redo |
 | `Y` | Action history |
 
@@ -318,7 +321,7 @@ Search, view, system
 
 | Key | |
 | --- | --- |
-| `Ctrl+P` | Command palette: find any action |
+| `Cmd+Shift+A`, `Ctrl+P` | Command palette: find any action |
 | `e` | Recent files and places |
 | `f` / `F` | Search by name / in contents |
 | `/` | Filter the current list |
@@ -327,16 +330,16 @@ Search, view, system
 | `o n` `o s` `o d` | Sort by name / size / date; the same key again reverses it |
 | `l` `-` `=` `_` `+` | Audio: play-pause, seek ±5s, seek ±30s |
 | `B` / `V` | Show or hide the sidebar / the preview |
-| `Ctrl+R` | Run a project command |
+| `Cmd+R`, `Ctrl+R` | Run a project command |
 | `Option+F12` | Show / hide the terminal under the files |
-| `Ctrl+\` | Between the files and the terminal |
+| `Cmd+J`, `Ctrl+\` | Between the files and the terminal |
 | `S` | Shell here, full screen |
 | `,` | Settings |
 | `&` | Background tasks (copies, archives, pushes…) |
 | `M` | System: processes, disk usage, services |
 | `#` | Finder tags of the marked files |
 | `P` / `X` | In the Trash: put back / empty it |
-| `Ctrl+K` | Spotlight: apps, files anywhere, actions, sums |
+| `Cmd+Shift+P`, `Ctrl+K` | Spotlight: apps, files anywhere, actions, sums |
 | `?` | Every shortcut; `/` searches all its tabs at once, ↑ ↓ scroll |
 | `q` | Quit |
 
@@ -344,7 +347,7 @@ Git
 
 | Key | |
 | --- | --- |
-| `Ctrl+G` | Git panel (commit, log with branch graph, stashes) |
+| `Cmd+9`, `Ctrl+G` | Git panel (commit, log with branch graph, stashes) |
 | `b` | Branches, remotes and tags (`Tab` switches; `i` runs `git init` outside a repo) |
 | `a` / `R` | Stage / unstage the file under the cursor |
 | `D` | Discard its changes |

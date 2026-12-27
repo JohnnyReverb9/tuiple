@@ -43,7 +43,7 @@
    ]},
   {"title": "Code", "side": "right",
    "items": [
-     {"keys": "⌘B / Ctrl+click", "desc": "Go to declaration", "lhs": "<D-b>"},
+     {"keys": "⌘B / ⌘click", "desc": "Go to declaration or usages", "lhs": "<D-b>"},
      {"keys": "⌥⌘B / ⇧⌘B", "desc": "Go to implementation / type", "lhs": "<M-D-b>"},
      {"keys": "⌥F7", "desc": "Find usages", "lhs": "<M-F7>"},
      {"keys": "F1 / ⌘P", "desc": "Documentation / parameters", "lhs": "<F1>"},

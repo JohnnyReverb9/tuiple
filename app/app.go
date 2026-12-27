@@ -462,7 +462,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// the keyboard — a popup or a prompt is reading its own keys.
 	if chord, ok := chordFromMsg(msg); ok {
 		if m.modalActive() || m.showHelp {
-			return m, nil
+			// A popup knows the Ctrl spelling of these.
+			key, known := popupChords[chord]
+			if !known {
+				return m, nil
+			}
+			return m.update(tea.KeyMsg{Type: key})
 		}
 		if action, bound := keys.Match(keys.ScopeGlobal, chord); bound {
 			next, cmd, _ := m.runGlobal(action, chord)

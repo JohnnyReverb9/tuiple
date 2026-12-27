@@ -5,6 +5,7 @@
 #   ./install.sh --link          symlink it instead (edit here, both stay in sync)
 #   ./install.sh --iterm-default also make "nvim IDE" the default iTerm2 profile
 #   ./install.sh --no-brew       skip Homebrew packages
+#   ./install.sh --iterm         only renew the iTerm2 profile and its mouse keys
 #   ./install.sh --double-shift  only add double Shift (an iTerm2 script), nothing else
 #
 # The previous ~/.config/nvim is moved to ~/.config/nvim.bak.<timestamp>.
@@ -15,7 +16,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="${NVIM_APPNAME:-nvim}"
 TARGET="$HOME/.config/$APP"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-LINK=0 ITERM_DEFAULT=0 BREW=1 DOUBLE_SHIFT=0
+LINK=0 ITERM_DEFAULT=0 BREW=1 DOUBLE_SHIFT=0 ITERM=0
 
 for arg in "$@"; do
 	case "$arg" in
@@ -23,8 +24,9 @@ for arg in "$@"; do
 	--iterm-default) ITERM_DEFAULT=1 ;;
 	--no-brew) BREW=0 ;;
 	--double-shift) DOUBLE_SHIFT=1 ;;
+	--iterm) ITERM=1 ;;
 	-h | --help)
-		sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
@@ -41,6 +43,17 @@ warn() { printf '\033[1;33m!   %s\033[0m\n' "$*"; }
 	echo "macOS only" >&2
 	exit 1
 }
+
+PROFILE="$HOME/Library/Application Support/iTerm2/DynamicProfiles/nvim-ide.json"
+ZSH_KEYS="$HOME/.config/nvim-ide/cmd-keys.zsh"
+
+if ((ITERM)); then
+	step "iTerm2 profile and mouse"
+	mkdir -p "$(dirname "$ZSH_KEYS")"
+	python3 "$HERE/iterm/make_profile.py" "$HERE/iterm/keys.tsv" "$PROFILE" "$ZSH_KEYS" | head -1
+	"$HERE/iterm/force-click.sh"
+	exit 0
+fi
 
 if ((DOUBLE_SHIFT)); then
 	step "Double Shift for iTerm2"
@@ -110,10 +123,9 @@ nvim --headless -c "luafile $HERE/bootstrap.lua" || warn "some tools failed to i
 # 4. iTerm2 profile: lets Cmd/Option/F-keys reach Neovim --------------------------
 
 step "iTerm2 profile 'nvim IDE'"
-PROFILE="$HOME/Library/Application Support/iTerm2/DynamicProfiles/nvim-ide.json"
-ZSH_KEYS="$HOME/.config/nvim-ide/cmd-keys.zsh"
 mkdir -p "$(dirname "$ZSH_KEYS")"
 GUID="$(python3 "$HERE/iterm/make_profile.py" "$HERE/iterm/keys.tsv" "$PROFILE" "$ZSH_KEYS" | tail -1)"
+"$HERE/iterm/force-click.sh" || warn "a hard press on the trackpad is not set up"
 if ((ITERM_DEFAULT)); then
 	defaults write com.googlecode.iterm2 "Default Bookmark Guid" -string "$GUID"
 	echo "set as the default profile (applies to new windows)"

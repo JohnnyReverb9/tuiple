@@ -77,14 +77,27 @@ end, { desc = "Replace in path" })
 -- Code intelligence -------------------------------------------------------------
 
 map(niv, "<D-b>", function()
-  Snacks.picker.lsp_definitions()
-end, { desc = "Go to declaration" })
--- Click to go to the declaration, like Cmd+click in the IDE. iTerm2 keeps
--- Cmd+click for itself (it opens links), so the terminal spelling is
--- Ctrl+click; <D-LeftMouse> is for terminals that do pass Cmd through.
-for _, lhs in ipairs({ "<C-LeftMouse>", "<D-LeftMouse>" }) do
-  map(ni, lhs, "<LeftMouse><Cmd>lua Snacks.picker.lsp_definitions()<CR>", { desc = "Go to declaration" })
+  require("config.goto").declaration()
+end, { desc = "Go to declaration or usages" })
+-- Click to go to the declaration. iTerm2 passes Cmd+click on as Option+click,
+-- hence <M-LeftMouse>; <D-LeftMouse> is for terminals that say what it was.
+-- The middle button would paste, and paste again on a second click.
+for _, lhs in ipairs({ "<M-LeftMouse>", "<D-LeftMouse>", "<C-LeftMouse>", "<MiddleMouse>" }) do
+  map(niv, lhs, function()
+    require("config.goto").click()
+  end, { desc = "Go to declaration or usages" })
 end
+for _, lhs in ipairs({ "<M-LeftRelease>", "<M-LeftDrag>", "<M-2-LeftMouse>", "<C-LeftRelease>" }) do
+  map(niv, lhs, "<Nop>")
+end
+for _, lhs in ipairs({ "<2-MiddleMouse>", "<3-MiddleMouse>", "<4-MiddleMouse>", "<MiddleDrag>", "<MiddleRelease>" }) do
+  map(niv, lhs, "<Nop>")
+end
+-- A hard press on the trackpad: iTerm2 sends this for it (iterm/force-click.sh).
+-- The press has already put the cursor there.
+map(niv, "<F35>", function()
+  require("config.goto").declaration()
+end, { desc = "Go to declaration or usages" })
 map(niv, "<M-D-b>", function()
   Snacks.picker.lsp_implementations()
 end, { desc = "Go to implementation" })

@@ -90,6 +90,9 @@ def main(keys_path, profile_path, zsh_path):
         pass
     editor_keys = read_editor_keys(Path(keys_path).with_name("editor-keys.tsv"))
     editor = {**entry, "Name": EDITOR_NAME, "Guid": EDITOR_GUID, "Keyboard Map": bind(dict(keymap), editor_keys)}
+    # Cmd+click is "go to declaration" there. iTerm2 would also open a word that
+    # happens to be the name of a file, in another app; web links still open.
+    editor["Semantic History"] = {"action": "command", "text": ":"}
     profile = {"Profiles": [entry, editor]}
     Path(profile_path).parent.mkdir(parents=True, exist_ok=True)
     Path(profile_path).write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n")
@@ -105,6 +108,7 @@ def main(keys_path, profile_path, zsh_path):
             continue
         seen.add(seq)
         lines.append(f"bindkey '^[{seq}' {widget}  # {desc.split('  ')[0]}")
+    lines.append("bindkey '^[[23;5~' redisplay  # hard press on the trackpad (force-click.sh)")
     Path(zsh_path).write_text("\n".join(lines) + "\n")
 
     print(f"iTerm2 profile '{NAME}' (parent: {parent.get('Name', 'Default')}): {profile_path}")

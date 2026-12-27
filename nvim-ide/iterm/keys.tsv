@@ -29,6 +29,9 @@
 0x70-0x100000	[112;9u	redisplay	Cmd+P  parameter info
 0x50-0x120000	[112;10u	redisplay	Cmd+Shift+P  search everywhere
 0x70-0x120000	[112;10u	redisplay	Cmd+Shift+P  search everywhere
+0x39-0x100000	[57;9u	redisplay	Cmd+9  git
+0x54-0x120000	[116;10u	redisplay	Cmd+Shift+T  reopen the closed tab (tuiple)
+0x74-0x120000	[116;10u	redisplay	Cmd+Shift+T  reopen the closed tab (tuiple)
 0x2f-0x100000	[47;9u	redisplay	Cmd+/  comment
 0x5b-0x100000	[91;9u	redisplay	Cmd+[  back
 0x5d-0x100000	[93;9u	redisplay	Cmd+]  forward

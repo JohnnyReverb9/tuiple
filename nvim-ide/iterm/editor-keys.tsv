@@ -16,7 +16,6 @@
 0x74-0x100000	[116;9u	Cmd+T  update project
 0x77-0x100000	[119;9u	Cmd+W  close file
 0x31-0x100000	[49;9u	Cmd+1  project tree
-0x39-0x100000	[57;9u	Cmd+9  git
 0x7b-0x120000	[91;10u	Cmd+Shift+[  previous editor tab
 0x5b-0x120000	[91;10u	Cmd+Shift+[  previous editor tab
 0x7d-0x120000	[93;10u	Cmd+Shift+]  next editor tab

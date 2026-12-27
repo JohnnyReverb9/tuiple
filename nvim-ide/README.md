@@ -12,6 +12,7 @@ Coming from PhpStorm and not after Vim at all? See [JetBrains keys](#jetbrains-k
 ./install.sh --link           # or symlink it — edit here, it works everywhere
 ./install.sh --iterm-default  # also make the "nvim IDE" iTerm2 profile the default
 ./install.sh --no-brew        # skip Homebrew packages
+./install.sh --iterm          # only renew the iTerm2 profile and its mouse keys
 ./install.sh --double-shift   # only add double Shift to iTerm2, see Search Everywhere
 ```
 
@@ -234,7 +235,7 @@ memory, and typing loads the model again.
 | `Cmd+[` `Cmd+]`, `Cmd+Option+←/→` | back / forward |
 | `Cmd+F` / `Cmd+Shift+F` | find in file / in path |
 | `Cmd+R` / `Cmd+Shift+R` | replace in file / in path |
-| `Cmd+B`, `Ctrl+click` | go to declaration (iTerm2 keeps `Cmd+click` for opening links) |
+| `Cmd+B`, `Cmd+click`, middle button, hard press on the trackpad | go to declaration; on the declaration itself, its usages; on the path of a file, that file |
 | `Cmd+Option+B` | go to implementation |
 | `Cmd+Shift+B` | go to type declaration |
 | `Option+F7` | find usages |
@@ -285,6 +286,7 @@ Everything else is stock LazyVim: `Space` opens the which-key menu
 - `nvim/lua/config/ide.lua` — the settings file, its keys and defaults
 - `nvim/lua/config/options.lua` — options, most of them from the settings
 - `nvim/.markdownlint.yaml` — Markdown lint rules (line-length warnings off)
-- `iterm/keys.tsv` — which keys iTerm2 sends to Neovim; rerun `install.sh` after editing it
+- `iterm/keys.tsv` — which keys iTerm2 sends to Neovim; run `install.sh --iterm` after editing it
+- `iterm/force-click.sh` — the hard press, a setting of iTerm2 itself; `--off` takes it out
 - `iterm/editor-keys.tsv` — the ones it sends only while Neovim runs with JetBrains keys
 - `iterm/colors.py`, `iterm/Terracotta.itermcolors` — the Terracotta terminal colours
