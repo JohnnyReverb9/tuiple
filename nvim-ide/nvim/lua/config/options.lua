@@ -59,3 +59,4 @@ opt.autowriteall = ide.autosave -- (settings) like the IDE's autosave on switchi
 require("config.filetypes").setup()
 -- The folder everything works in.
 require("config.project").setup()
+require("config.tree_folders").setup()

@@ -71,6 +71,7 @@ return {
           explorer = vim.tbl_extend(
             "force",
             { hidden = true },
+            require("config.tree_folders").source,
             require("config.ide").settings.keys == "jetbrains" and require("config.tree") or {}
           ),
           files = { hidden = true },

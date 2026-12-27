@@ -229,7 +229,7 @@ memory, and typing loads the model again.
 | `Cmd+E` | recent files |
 | `Cmd+Shift+A` | find action (all commands) |
 | `Cmd+F12` / `Option+7` | file structure / Structure panel |
-| `Option+1`, `Cmd+1` | project tree: open it, move to it, close it |
+| `Option+1`, `Cmd+1` | project tree: open it, move to it, close it; its open folders are remembered for each project |
 | `Option+F12` | terminal |
 | `Option+9`, `Cmd+9` | git (lazygit) |
 | `Shift+F1` | every shortcut, searchable; also on tuiple's `?` screen |
