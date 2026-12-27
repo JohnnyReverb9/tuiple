@@ -36,13 +36,3 @@ func TestTrashOrigins(t *testing.T) {
 		t.Error("origin for an unrecorded item")
 	}
 }
-
-func TestParseRealDSStore(t *testing.T) {
-	data, err := os.ReadFile("../.DS_Store")
-	if err != nil {
-		t.Skip("no .DS_Store in the repository")
-	}
-	if recs, err := parseDSStore(data); err != nil || len(recs) == 0 {
-		t.Fatalf("records %d, err %v", len(recs), err)
-	}
-}

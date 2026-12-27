@@ -2,6 +2,7 @@
 # switched to by nvim/lua/config/iterm.lua); in a shell they stay iTerm2's own.
 # iTerm2 keystroke	escape sequence sent (after ESC)	what it is
 0x63-0x100000	[99;9u	Cmd+C  copy
+0xd-0x20000	[13;2u	Shift+Enter  previous match
 0x43-0x120000	[99;10u	Cmd+Shift+C  copy path
 0x63-0x120000	[99;10u	Cmd+Shift+C  copy path
 0x78-0x100000	[120;9u	Cmd+X  cut

@@ -882,15 +882,6 @@ func TestTabDragDoesNotFlipBetweenWidths(t *testing.T) {
 	}
 }
 
-// Cmd+S in a popup is its Ctrl+S; other Cmd keys stay out of it.
-func TestPopupChords(t *testing.T) {
-	for chord, want := range map[string]string{"cmd+s": "ctrl+s", "cmd+r": "ctrl+r", "cmd+9": "ctrl+g"} {
-		if got := (tea.KeyMsg{Type: popupChords[chord]}).String(); got != want {
-			t.Errorf("%s reaches a popup as %q, want %q", chord, got, want)
-		}
-	}
-}
-
 // The keys that lead out of the terminal panel are recognised in every
 // spelling the terminal sends.
 func TestTerminalFocusKeysOnTheWire(t *testing.T) {

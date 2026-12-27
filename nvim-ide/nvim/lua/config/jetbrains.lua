@@ -229,15 +229,43 @@ end
 -- Find ----------------------------------------------------------------------------
 
 -- Cmd+F: search as you type; a selection inside one line is what to look for.
+-- While the line of Cmd+F is open, Enter steps through the matches and Esc
+-- closes it where the cursor is, as in the IDE. A / typed in Vim's own way
+-- keeps Vim's Enter and Esc.
+local finding = false
+
 function M.find()
   local lines, kind = selection()
   local text = ""
   if lines and kind == "v" and #lines == 1 then
     text = fn.escape(lines[1], [[\/.*$^~[]])
   end
-  local prefix = lines and "<Esc>" or ""
-  keys(prefix .. "<C-\\><C-o>/")
-  api.nvim_feedkeys(text, "n", false)
+  local function open()
+    finding = true
+    keys(fn.mode():sub(1, 1) == "i" and "<C-\\><C-o>/" or "/")
+    api.nvim_feedkeys(text, "n", false)
+  end
+  if not lines then
+    return open()
+  end
+  -- Leaving a selection ends in either mode, and only after a moment.
+  keys("<Esc>")
+  vim.defer_fn(open, 20)
+end
+
+local function in_find()
+  return finding and fn.getcmdtype() == "/" and fn.getcmdline() ~= ""
+end
+
+local function close_find()
+  local ok, line = pcall(fn.search, fn.getcmdline(), "nw")
+  if not ok or line == 0 then
+    return "<C-c>" -- nothing found: back to where it began
+  end
+  vim.schedule(function()
+    vim.cmd("nohlsearch")
+  end)
+  return "<CR>"
 end
 
 -- Cmd+G / Cmd+Shift+G: next / previous occurrence of what was looked for.
@@ -362,6 +390,12 @@ end
 
 local function autocmds()
   local group = api.nvim_create_augroup("ide_jetbrains", { clear = true })
+  api.nvim_create_autocmd("CmdlineLeave", {
+    group = group,
+    callback = function()
+      finding = false
+    end,
+  })
   api.nvim_create_autocmd("ModeChanged", {
     group = group,
     pattern = { "*:n", "*:[vV\22]*" },
@@ -497,6 +531,14 @@ local function shortcuts()
     end, { desc = dir > 0 and "Next occurrence" or "Previous occurrence" })
     map("s", lhs, "<Esc>" .. lhs, { remap = true })
     map("c", lhs, dir > 0 and "<C-g>" or "<C-t>", { desc = "Next / previous match while typing" })
+  end
+  for lhs, m in pairs({ ["<CR>"] = "<C-g>", ["<S-CR>"] = "<C-t>", ["<Esc>"] = close_find }) do
+    map("c", lhs, function()
+      if not in_find() then
+        return lhs == "<S-CR>" and "<CR>" or lhs == "<Esc>" and "<C-c>" or lhs
+      end
+      return type(m) == "function" and m() or m
+    end, { expr = true, desc = "Find in file: next, previous, close" })
   end
   -- Esc clears what search and completion left on screen; there is no mode
   -- to leave.

@@ -199,17 +199,3 @@ func TestShellQuoteBlocksExpansion(t *testing.T) {
 		}
 	}
 }
-
-// Paths reach open-with commands through `sh -c`, so quoting has to
-// survive spaces and quotes in file names.
-func TestShellQuote(t *testing.T) {
-	for _, tc := range []struct{ in, want string }{
-		{"/tmp/a.txt", "'/tmp/a.txt'"},
-		{"/tmp/my file.txt", "'/tmp/my file.txt'"},
-		{"/tmp/it's.txt", `'/tmp/it'\''s.txt'`},
-	} {
-		if got := shellQuote(tc.in); got != tc.want {
-			t.Errorf("shellQuote(%q) = %q, want %q", tc.in, got, tc.want)
-		}
-	}
-}

@@ -143,6 +143,7 @@ work, over a selection too, and these join them:
 | `Option+Backspace` | delete word |
 | `Cmd+C` / `Cmd+X` / `Cmd+V` | copy / cut / paste; without a selection, the whole line |
 | `Tab` / `Shift+Tab` | indent / unindent the selection |
+| `Enter` / `Shift+Enter` while `Cmd+F` is open | next / previous match; `Esc` closes the search and leaves the cursor there |
 | `Cmd+G` / `Cmd+Shift+G` | next / previous occurrence |
 | `Cmd+L` | go to line |
 | `Cmd+Shift+P`, double `Shift` | [search everywhere](#search-everywhere) |

@@ -33,6 +33,7 @@
   {"title": "Find and replace", "side": "left",
    "items": [
      {"keys": "⌘F / ⌘R", "desc": "Find / replace in the file", "lhs": "<D-f>"},
+     {"keys": "Enter / ⇧Enter", "desc": "In ⌘F: next / previous; Esc closes", "only": "jetbrains"},
      {"keys": "⌘G / ⇧⌘G", "desc": "Next / previous occurrence", "lhs": "<D-g>", "only": "jetbrains"},
      {"keys": "⇧⌘F / ⇧⌘R", "desc": "Find / replace in the project", "lhs": "<D-F>"}
    ]},

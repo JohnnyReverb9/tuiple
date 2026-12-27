@@ -156,7 +156,7 @@ func TestNeovimStyleModesAndProjectTab(t *testing.T) {
 	}
 
 	// The Project tab.
-	root := "/work/luckycrm"
+	root := "/work/shop"
 	p.SetProject(root)
 	p.Start()
 	titles := p.tabTitles()
@@ -164,7 +164,7 @@ func TestNeovimStyleModesAndProjectTab(t *testing.T) {
 		t.Fatalf("tabs = %q", titles)
 	}
 	p, _ = p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("8")})
-	if p.tab != tabProject || !strings.Contains(p.View(), "luckycrm") || !strings.Contains(p.View(), "default: project config") {
+	if p.tab != tabProject || !strings.Contains(p.View(), "shop") || !strings.Contains(p.View(), "default: project config") {
 		t.Fatalf("project tab:\n%s", p.View())
 	}
 	p = moveTo(t, p, "Format on save")
