@@ -42,7 +42,7 @@ M.defaults = {
   signature_help = true,
   -- Grey whole-line suggestions (config/inline.lua): "off", or "local", from a
   -- model running on this machine — needs `brew install llama.cpp`, and
-  -- downloads the model (1.6 GB) on the first start.
+  -- downloads the model (1.6 GB) on the first start. Unloaded when idle.
   inline_ai = "off",
   inline_model = "ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF",
 

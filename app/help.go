@@ -7,16 +7,18 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnnyReverb9/tuiple/config"
 	"github.com/JohnnyReverb9/tuiple/icons"
 	"github.com/JohnnyReverb9/tuiple/keys"
+	nvimide "github.com/JohnnyReverb9/tuiple/nvim-ide"
 	"github.com/JohnnyReverb9/tuiple/theme"
 )
 
-// The help screen (?): every shortcut, on three tabs, and a search across
+// The help screen (?): every shortcut, on four tabs, and a search across
 // all of them — / and type.
 
 // helpTabCount is the number of tabs on the help screen.
-const helpTabCount = 3
+const helpTabCount = 4
 
 type helpItem struct{ key, desc string }
 
@@ -126,10 +128,33 @@ func helpTabs() [helpTabCount]helpTab {
 		}},
 	}
 
+	// ── Tab 3: Neovim — from the file the editor shows too ───────────
+	var nvimLeft, nvimRight []helpCat
+	mode := config.NvimDefaults().Keys
+	if s, err := config.LoadNvim(); err == nil {
+		mode = s.Keys
+	}
+	for _, g := range nvimide.Shortcuts() {
+		cat := helpCat{title: g.Title}
+		for _, it := range g.Items {
+			if (g.Only == "" || g.Only == mode) && (it.Only == "" || it.Only == mode) {
+				cat.items = append(cat.items, helpItem{it.Keys, it.Desc})
+			}
+		}
+		switch {
+		case len(cat.items) == 0:
+		case g.Side == "right":
+			nvimRight = append(nvimRight, cat)
+		default:
+			nvimLeft = append(nvimLeft, cat)
+		}
+	}
+
 	return [helpTabCount]helpTab{
 		{"Navigate", icons.Folder, navLeft, navRight},
 		{"Files", icons.Files, filesLeft, filesRight},
 		{"Git", icons.Branch, gitLeft, gitRight},
+		{"Neovim", icons.Vim, nvimLeft, nvimRight},
 	}
 }
 
@@ -245,7 +270,7 @@ func (m Model) helpKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case "shift+tab", "left", "h":
 		m.helpQuery = ""
 		m.helpTabIdx = (m.helpTabIdx + helpTabCount - 1) % helpTabCount
-	case "1", "2", "3":
+	case "1", "2", "3", "4":
 		m.helpQuery = ""
 		m.helpTabIdx = int(key[0] - '1')
 	}
@@ -320,6 +345,9 @@ func (m Model) helpBody() (body []string, leftCats, rightCats []helpCat, searchi
 				" the plain keys work everywhere."),
 			theme.Muted.Render("  Every action is also in the palette — Ctrl+P — and can be rebound in the settings file."))
 	}
+	if !searching && m.helpTabIdx == 3 {
+		body = append(body, theme.Muted.Render("  These work inside Neovim, where ⇧F1 shows the same list. F-keys need Fn on a Mac keyboard."))
+	}
 	return body, leftCats, rightCats, searching
 }
 
@@ -365,7 +393,7 @@ func (m Model) renderHelp() string {
 		body[i] = lipgloss.NewStyle().Width(w).MaxWidth(w).Render(l)
 	}
 	footerStyle := lipgloss.NewStyle().Foreground(theme.FgDimColor).Background(theme.BgDarkColor).Width(w).MaxWidth(w)
-	footer := footerStyle.Render(" / search  ·  Tab / Shift+Tab switch  ·  1 2 3 jump  ·  ↑ ↓ scroll  ·  ? or Esc close")
+	footer := footerStyle.Render(" / search  ·  Tab / Shift+Tab switch  ·  1 – 4 jump  ·  ↑ ↓ scroll  ·  ? or Esc close")
 	if searching {
 		n := 0
 		for _, c := range append(leftCats, rightCats...) {

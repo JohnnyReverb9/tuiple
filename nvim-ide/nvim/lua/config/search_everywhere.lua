@@ -112,7 +112,7 @@ local function actions()
   return out
 end
 
-local function run(action)
+function M.run(action)
   if action.cmd then
     if action.nargs == "0" or action.nargs == "?" or action.nargs == "*" then
       return vim.cmd(action.cmd)
@@ -245,7 +245,7 @@ end
 function M.open(opts)
   opts = opts or {}
   local only = opts.only
-  local root = vim.fs.normalize(LazyVim.root())
+  local root = require("config.project").root()
   local buf = api.nvim_get_current_buf()
   local recent, all_actions = recent_files(root), actions()
   local files
@@ -357,7 +357,7 @@ function M.open(opts)
       if item and item.where == "action" then
         picker:close()
         return vim.defer_fn(function()
-          run(item)
+          M.run(item)
         end, 30)
       end
       return require("snacks.picker.actions").jump(picker, item, action)

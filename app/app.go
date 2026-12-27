@@ -162,6 +162,7 @@ const (
 	DialogGoToPath   // free-form path entry (Finder-style ⌘⇧G)
 	DialogEmptyTrash // y/N before emptying the Trash
 	DialogQuit       // y/N before quitting with background tasks running
+	DialogCloseTab   // y/N before closing a tab whose terminal runs something
 )
 
 // ── Panel enum ─────────────────────────────────────────────────────────
@@ -187,6 +188,7 @@ type Model struct {
 	tabs       []filelist.Model
 	tabIdx     int
 	closedTabs []string // directories of closed tabs, for reopening
+	closingTab int      // the tab DialogCloseTab asks about
 	// tabDrag is set while a tab grabbed on the strip is being dragged.
 	tabDrag bool
 
@@ -242,7 +244,7 @@ type Model struct {
 	height int
 
 	showHelp   bool
-	helpTabIdx int // 0 = Navigate, 1 = Files, 2 = Git
+	helpTabIdx int // 0 = Navigate, 1 = Files, 2 = Git, 3 = Neovim
 	// helpQuery searches every tab of the help screen; helpTyping is set
 	// while it is being typed.
 	helpQuery  string
@@ -1012,7 +1014,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 
-		cmd := exec.Command(cfg.Editor(), msg.Path)
+		cmd := editorCmd(msg.Path)
 		return m, runExternal(cmd, func(err error) tea.Msg {
 			return filelist.RefreshListMsg{}
 		})
@@ -1148,7 +1150,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// through the same route as Enter on its row.
 		open := func() tea.Msg { return filelist.OpenFileRequestMsg{Path: msg.SelectedPath} }
 		if msg.Mode == search.ModeContentSearch && msg.LineNum > 0 {
-			editor := exec.Command(config.Get().Editor(), fmt.Sprintf("+%d", msg.LineNum), msg.SelectedPath)
+			editor := editorCmd(msg.SelectedPath, fmt.Sprintf("+%d", msg.LineNum))
 			open = runExternal(editor, func(error) tea.Msg { return filelist.RefreshListMsg{} })
 		}
 		return next, tea.Sequence(cmd, open)
@@ -1786,6 +1788,17 @@ func (m Model) updateDialog(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "y", "Y", "ctrl+c":
 				m.dialogMode = DialogNone
 				return m.stopAndQuit()
+			case "n", "N":
+				m.dialogMode = DialogNone
+			}
+			return m, nil
+		}
+
+		if m.dialogMode == DialogCloseTab {
+			switch msg.String() {
+			case "y", "Y":
+				m.dialogMode = DialogNone
+				return m.closeTabNow(m.closingTab)
 			case "n", "N":
 				m.dialogMode = DialogNone
 			}

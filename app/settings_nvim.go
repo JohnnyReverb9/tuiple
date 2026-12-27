@@ -67,7 +67,7 @@ func (h SettingsPopup) nvimRows() []settingRow {
 		func(s *config.NvimSettings) *string { return &s.InlineAI })
 	inline.dyn = func(config.Config) string {
 		if nv.InlineAI == "local" {
-			return "grey, Tab takes the line; a model on this Mac: brew install llama.cpp, 1.6 GB download on first start"
+			return "grey, Tab takes the line; a model on this Mac (brew install llama.cpp, 1.6 GB), unloaded when idle"
 		}
 		return "grey suggestions for the rest of the line, like PhpStorm's; local: made on this Mac, no code leaves it"
 	}

@@ -47,15 +47,14 @@ map(niv, "<D-F12>", function()
   Snacks.picker.lsp_symbols({ filter = LazyVim.config.kind_filter })
 end, { desc = "File structure" })
 map(n, "<M-7>", "<Cmd>Outline<CR>", { desc = "Structure panel" })
-map(n, "<M-1>", function()
-  Snacks.explorer({ cwd = LazyVim.root() })
-end, { desc = "Project tree" })
-map({ n, "t" }, "<M-F12>", function()
-  Snacks.terminal(nil, { cwd = LazyVim.root() })
-end, { desc = "Terminal" })
-map(n, "<M-9>", function()
-  Snacks.lazygit({ cwd = LazyVim.root.git() })
-end, { desc = "Git (lazygit)" })
+local project = require("config.project")
+map({ n, "t" }, "<M-1>", project.tree, { desc = "Project tree" })
+map({ n, "t" }, "<M-F12>", project.terminal, { desc = "Terminal" })
+map({ n, "t" }, "<M-9>", project.lazygit, { desc = "Git (lazygit)" })
+
+map(niv, "<S-F1>", function()
+  require("config.shortcuts").open()
+end, { desc = "Keyboard shortcuts" })
 
 map(n, "<D-[>", "<C-o>", { desc = "Back" })
 map(n, "<D-]>", "<C-i>", { desc = "Forward" })
@@ -175,4 +174,11 @@ map(n, "<D-F8>", dap("toggle_breakpoint"), { desc = "Debug: toggle breakpoint" }
 -- Last: it carries the shortcuts above over to its own two modes.
 if require("config.ide").settings.keys == "jetbrains" then
   require("config.jetbrains").setup()
+end
+
+-- Terminals number the F-keys on: Shift+F6 arrives as F18, Option+F12 as F60.
+for f = 1, 12 do
+  for mod, shift in pairs({ S = 12, M = 48 }) do
+    map({ "n", "i", "x", "s", "t" }, ("<F%d>"):format(f + shift), ("<%s-F%d>"):format(mod, f), { remap = true })
+  end
 end

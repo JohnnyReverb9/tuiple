@@ -13,8 +13,16 @@ local ide = require("config.ide").settings
 local PORT = tonumber(vim.env.NVIM_IDE_LLAMA_PORT) or 8012
 local URL = ("http://127.0.0.1:%d"):format(PORT)
 local DELAY = 120 -- ms of quiet before asking
-local BEFORE, AFTER = 200, 60 -- lines of context
+-- Context, in lines and at most so many bytes. What follows the cursor is read
+-- anew for every letter, so there is little of it. What precedes it is
+-- remembered as long as it begins at the same line, hence the steps.
+local BEFORE, BEFORE_BYTES, STEP = 200, 6000, 16
+local AFTER, AFTER_BYTES = 10, 500
+local MAX_LINE = 400 -- bytes; minified code is not worth asking about
 local MAX_LINES = 6 -- of a suggestion on an empty line
+-- Seconds without a question after which the server frees the model's memory;
+-- the next question loads it again.
+local IDLE = tonumber(vim.env.NVIM_IDE_LLAMA_IDLE) or 300
 
 local ns = api.nvim_create_namespace("ide_inline")
 local shown ---@type { buf: integer, row: integer, col: integer, text: string }?
@@ -29,26 +37,54 @@ local function notify(text, level)
   vim.notify(text, level or vim.log.levels.INFO, { title = "Line completion" })
 end
 
+-- done(up, busy): busy while a server loads the model or downloads it.
 local function healthy(done)
   vim.system({ "curl", "-s", "--noproxy", "*", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", URL .. "/health" }, {
     text = true,
   }, function(res)
-    done(res.stdout == "200")
+    done(res.stdout == "200", res.stdout == "503")
   end)
+end
+
+local waiting = false
+local wait
+
+-- Of several Neovims opened together one starts the server: the port would
+-- accept a server of each. A folder is the lock, held until the server answers
+-- its first questions; one left behind counts for ten seconds.
+local function first_to_start()
+  local lock = ("%s/nvim-ide-llama-%d.lock"):format(vim.uv.os_tmpdir(), PORT)
+  local held = vim.uv.fs_stat(lock)
+  if held and os.time() - held.mtime.sec > 10 then
+    vim.uv.fs_rmdir(lock)
+  end
+  if not vim.uv.fs_mkdir(lock, 448) then
+    return false
+  end
+  vim.defer_fn(function()
+    vim.uv.fs_rmdir(lock)
+  end, 5000)
+  return true
 end
 
 -- Uses the server another Neovim started, or starts one that ends with this.
 local function start()
-  healthy(vim.schedule_wrap(function(up)
+  healthy(vim.schedule_wrap(function(up, busy)
     if up then
       ready = true
       return
     end
-    if job then
+    if job or waiting then
       return
+    end
+    if busy then
+      return wait()
     end
     if fn.executable("llama-server") == 0 then
       return notify("Needs llama.cpp: brew install llama.cpp", vim.log.levels.WARN)
+    end
+    if not first_to_start() then
+      return vim.defer_fn(start, 1500)
     end
     job = fn.jobstart({
       "llama-server",
@@ -62,12 +98,22 @@ local function start()
       "99",
       "-c",
       "8192",
+      "-np",
+      "1",
       "-b",
-      "1024",
+      "4096", -- the server cuts the context to a part of this
       "-ub",
       "1024",
       "--cache-reuse",
-      "256",
+      "64",
+      "--sleep-idle-seconds",
+      tostring(IDLE),
+      -- Only editors ask it: by default any web page could, and could read
+      -- the code last sent.
+      "--cors-origins",
+      "localhost",
+      "--no-slots",
+      "--no-ui",
     }, {
       on_exit = function(_, code)
         job, ready = nil, false
@@ -76,27 +122,32 @@ local function start()
         end
       end,
     })
-    -- The first start downloads the model, which takes as long as it takes.
-    local waited = 0
-    local timer = assert(vim.uv.new_timer())
-    timer:start(1000, 1000, function()
-      waited = waited + 1
-      healthy(vim.schedule_wrap(function(ok)
-        if timer:is_closing() then
-          return
-        end
-        if ok or not job then
-          ready = ok
-          timer:close()
-          if ok and waited > 20 then
-            notify("Ready")
-          end
-        elseif waited == 15 then
-          notify("Preparing the model; the first time it is downloaded")
-        end
-      end))
-    end)
+    wait()
   end))
+end
+
+-- The first start downloads the model, which takes as long as it takes.
+function wait()
+  waiting = true
+  local waited = 0
+  local timer = assert(vim.uv.new_timer())
+  timer:start(1000, 1000, function()
+    waited = waited + 1
+    healthy(vim.schedule_wrap(function(ok, busy)
+      if timer:is_closing() then
+        return
+      end
+      if ok or not (job or busy) then
+        ready, waiting = ok, false
+        timer:close()
+        if ok and waited > 20 then
+          notify("Ready")
+        end
+      elseif waited == 15 then
+        notify("Preparing the model; the first time it is downloaded")
+      end
+    end))
+  end)
 end
 
 -- What is on screen ---------------------------------------------------------------
@@ -164,6 +215,36 @@ local function tidy(text, line_before, line_after)
   return text
 end
 
+local function before_cursor(buf, row)
+  local first = math.max(0, row - BEFORE)
+  first = first - first % STEP
+  local lines = api.nvim_buf_get_lines(buf, first, row, false)
+  local size = 0
+  for _, l in ipairs(lines) do
+    size = size + #l + 1
+  end
+  local from = 1
+  while size > BEFORE_BYTES and from <= #lines do
+    for i = from, math.min(from + STEP - 1, #lines) do
+      size = size - #lines[i] - 1
+    end
+    from = from + STEP
+  end
+  if from > #lines then
+    return ""
+  end
+  return table.concat(lines, "\n", from) .. "\n"
+end
+
+local function after_cursor(buf, row, rest)
+  local text = rest .. "\n" .. table.concat(api.nvim_buf_get_lines(buf, row + 1, row + 1 + AFTER, false), "\n")
+  if #text <= AFTER_BYTES then
+    return text
+  end
+  -- Not through the middle of a character.
+  return text:sub(1, AFTER_BYTES + vim.str_utf_start(text, AFTER_BYTES + 1))
+end
+
 local function ask()
   local buf = api.nvim_get_current_buf()
   if vim.bo[buf].buftype ~= "" or not vim.bo[buf].modifiable or fn.mode():sub(1, 1) ~= "i" or menu_open() then
@@ -177,16 +258,14 @@ local function ask()
   local line = api.nvim_get_current_line()
   local before, after = line:sub(1, col), line:sub(col + 1)
   -- In the middle of a word there is nothing to add.
-  if after:find("^[%w_]") then
+  if after:find("^[%w_]") or #line > MAX_LINE then
     return
   end
-  local prefix = api.nvim_buf_get_lines(buf, math.max(0, row - BEFORE), row, false)
-  local suffix = api.nvim_buf_get_lines(buf, row + 1, row + 1 + AFTER, false)
   local multi = not before:find("%S") and not after:find("%S")
   local body = vim.json.encode({
-    input_prefix = table.concat(prefix, "\n") .. (#prefix > 0 and "\n" or ""),
+    input_prefix = before_cursor(buf, row),
     prompt = before,
-    input_suffix = after .. "\n" .. table.concat(suffix, "\n"),
+    input_suffix = after_cursor(buf, row, after),
     n_predict = multi and 96 or 40,
     temperature = 0,
     stop = multi and { "\n\n" } or { "\n" },

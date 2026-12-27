@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -121,5 +123,27 @@ func TestHelpScrolls(t *testing.T) {
 	m = press(t, m, "home")
 	if m.helpScroll != 0 || ansi.Strip(m.View()) != first {
 		t.Fatal("Home did not return to the top")
+	}
+}
+
+// The Neovim tab lists what the editor's own list has, for the keys chosen
+// in its settings.
+func TestHelpNeovimTab(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	t.Setenv("NVIM_IDE_SETTINGS", path)
+	for mode, tree := range map[string]bool{"jetbrains": true, "vim": false} {
+		if err := os.WriteFile(path, []byte(`{"keys": "`+mode+`"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		m := newTestModel(t, project(t))
+		next, _ := m.Update(tea.WindowSizeMsg{Width: 170, Height: 60})
+		m = press(t, press(t, next.(Model), "?"), "4")
+		view := ansi.Strip(m.View())
+		if !strings.Contains(view, "Find usages") || !strings.Contains(view, "Debugger") {
+			t.Fatalf("%s: shortcuts missing:\n%s", mode, view)
+		}
+		if strings.Contains(view, "Back to the text") != tree {
+			t.Errorf("%s: the tree's keys shown: %v", mode, !tree)
+		}
 	}
 }

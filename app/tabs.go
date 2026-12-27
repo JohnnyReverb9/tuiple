@@ -44,13 +44,14 @@ func (m *Model) stashTab() {
 func (m *Model) showActiveTab() tea.Cmd {
 	m.filelist = m.tabs[m.tabIdx]
 	m.currentPath = m.filelist.CurrentPath()
+	shell := m.followTab()
 	m.updateSizes()
 	m.updateLastDirMod(m.currentPath)
 	m.refreshGit()
 	m.refreshDisk()
 	m.sessionDirty = true
 
-	cmds := []tea.Cmd{m.listCmd(filelist.RefreshListMsg{})}
+	cmds := []tea.Cmd{shell, m.listCmd(filelist.RefreshListMsg{})}
 	if entry := m.filelist.SelectedEntry(); entry != nil {
 		m.stampPreview(entry)
 		cmds = append(cmds, m.preview.LoadFile(*entry))
@@ -157,7 +158,20 @@ func (m Model) closeTab(idx int) (Model, tea.Cmd) {
 		m.statusMsg = "This is the last tab — q quits"
 		return m, nil
 	}
+	if m.tabBusy(idx) != "" {
+		m.dialogMode, m.closingTab = DialogCloseTab, idx
+		return m, nil
+	}
+	return m.closeTabNow(idx)
+}
+
+// closeTabNow is closeTab without a question about its terminal.
+func (m Model) closeTabNow(idx int) (Model, tea.Cmd) {
+	if idx < 0 || idx >= len(m.tabs) || len(m.tabs) == 1 {
+		return m, nil
+	}
 	m.stashTab()
+	m.terminal.dropTab(m.tabs[idx].ID())
 
 	m.closedTabs = append(m.closedTabs, m.tabs[idx].CurrentPath())
 	if len(m.closedTabs) > closedTabsLimit {

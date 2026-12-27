@@ -34,10 +34,19 @@ end
 -- (a paste, a mapping waiting for more) is asked about again shortly.
 local function settle(tries)
   tries = type(tries) == "number" and tries or 5
-  if tries == 0 or hold or M.vim_keys or not is_text(0) or fn.getcmdwintype() ~= "" then
+  if tries == 0 or hold or M.vim_keys or fn.getcmdwintype() ~= "" then
     return
   end
   local mode = api.nvim_get_mode()
+  if not is_text(0) then
+    -- Typing mode follows the cursor into a tree or a list, whose keys (Enter,
+    -- a double click) only work outside it. A second click there selects.
+    local list = vim.bo.filetype == "snacks_picker_list"
+    if vim.bo.buftype ~= "" and not vim.bo.modifiable and mode.mode:find(list and "^[isvV]" or "^i") then
+      keys("<C-\\><C-n>")
+    end
+    return
+  end
   local busy = mode.blocking or fn.state("mo") ~= "" or fn.reg_executing() ~= "" or fn.reg_recording() ~= ""
   if mode.mode == "n" then
     if not busy then
@@ -517,7 +526,8 @@ local function shortcuts()
   add("<D-l>", M.go_to_line, "Go to line")
   add("<D-n>", vim.lsp.buf.code_action, "Generate / intention actions")
   for lhs, m in pairs({ ["<D-1>"] = "<M-1>", ["<D-9>"] = "<M-9>", ["<D-k>"] = "<M-9>" }) do
-    map({ "n", "i", "s" }, lhs, m, { remap = true, desc = lhs == "<D-1>" and "Project tree" or "Commit (lazygit)" })
+    local desc = lhs == "<D-1>" and "Project tree" or "Commit (lazygit)"
+    map({ "n", "i", "s", "t" }, lhs, m, { remap = true, desc = desc })
   end
   add({ "<S-D-k>", "<D-K>" }, M.push, "Push")
   add("<D-t>", M.update_project, "Update project (git pull)")

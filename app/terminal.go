@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -19,13 +20,18 @@ import (
 // IDE. It opens in the current directory and keeps running while hidden;
 // leaving the shell (exit, Ctrl+D) closes the panel.
 //
+// Every tab has a terminal of its own. The one of the tab in front lives in
+// m.terminal; the others wait in parked and go on working there.
+//
 // While it has the focus every key goes to the shell except the two that
 // lead back: one hides the panel, the other only moves the focus.
 
 type terminalPane struct {
-	term    *terminal.Terminal
+	tabTerminal
+	tab    int64                 // the tab it belongs to: its list's ID
+	parked map[int64]tabTerminal // those of the other tabs
+
 	router  *terminal.Router // nil in tests: keys then cannot be diverted
-	open    bool
 	focused bool
 
 	rows     int // height set by dragging, 0: from the settings
@@ -33,6 +39,14 @@ type terminalPane struct {
 
 	drawn   time.Time // when output was last drawn
 	profile string    // the iTerm2 profile last switched to
+}
+
+// tabTerminal is what one tab remembers.
+type tabTerminal struct {
+	term    *terminal.Terminal
+	open    bool
+	used    bool // was opened here: whether it shows is up to this tab
+	waiting bool // a command is waiting for its next output
 }
 
 type (
@@ -71,6 +85,13 @@ func (m Model) terminalMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case terminalChangedMsg:
 		if msg.term != m.terminal.term {
+			// Nobody sees it; the wait resumes when its tab comes back.
+			for id, t := range m.terminal.parked {
+				if t.term == msg.term {
+					t.waiting = false
+					m.terminal.parked[id] = t
+				}
+			}
 			return m, nil, true
 		}
 		m.terminal.drawn = time.Now()
@@ -84,6 +105,11 @@ func (m Model) terminalMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			m.terminal.open, m.terminal.focused = false, false
 			m.updateSizes()
 		}
+		for id, t := range m.terminal.parked {
+			if t.term == msg.term {
+				m.terminal.parked[id] = tabTerminal{used: true}
+			}
+		}
 		return m, nil, true
 	}
 	return m, nil, false
@@ -92,7 +118,16 @@ func (m Model) terminalMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 // openTerminal shows the panel and gives it the keyboard, starting a
 // shell in the current directory when none is running.
 func (m Model) openTerminal() (Model, tea.Cmd) {
+	cmd := m.showTerminal()
+	m.terminal.focused = m.terminal.open
+	m.updateSizes()
+	return m, cmd
+}
+
+// showTerminal is openTerminal without the keyboard.
+func (m *Model) showTerminal() tea.Cmd {
 	var cmd tea.Cmd
+	m.terminal.tab, m.terminal.used = m.filelist.ID(), true
 	if m.terminal.term == nil {
 		m.terminal.open = true // the size depends on it
 		t, err := terminal.Start(terminal.Options{
@@ -105,14 +140,79 @@ func (m Model) openTerminal() (Model, tea.Cmd) {
 		if err != nil {
 			m.terminal.open = false
 			m.statusMsg = "terminal: " + err.Error()
-			return m, nil
+			return nil
 		}
 		m.terminal.term = t
-		cmd = m.terminal.next()
+		m.terminal.waiting = true
+		cmd = tea.Batch(m.terminal.next(), func() tea.Msg {
+			<-t.Done() // also while another tab is in front
+			return terminalExitedMsg{t}
+		})
 	}
-	m.terminal.open, m.terminal.focused = true, true
-	m.updateSizes()
-	return m, cmd
+	m.terminal.open = true
+	return cmd
+}
+
+// followTab brings the terminal of the tab now in front, with the keyboard
+// on the files. A tab that never had one gets one while the panel is on
+// screen, so the panel is always about the tab above it.
+func (m *Model) followTab() tea.Cmd {
+	p := &m.terminal
+	tab := m.filelist.ID()
+	if p.tab == tab {
+		return nil
+	}
+	showing := p.open
+	if p.used {
+		if p.parked == nil {
+			p.parked = map[int64]tabTerminal{}
+		}
+		p.parked[p.tab] = p.tabTerminal
+	}
+	p.tabTerminal, p.tab = p.parked[tab], tab
+	delete(p.parked, tab)
+	p.focused, p.dragging = false, false
+	if !p.used && showing {
+		return m.showTerminal()
+	}
+	if p.term != nil && !p.waiting {
+		p.waiting = true
+		return p.next()
+	}
+	return nil
+}
+
+// tabTerminalOf is the terminal of the tab with this list.
+func (p terminalPane) tabTerminalOf(tab int64) tabTerminal {
+	if tab == p.tab {
+		return p.tabTerminal
+	}
+	return p.parked[tab]
+}
+
+// dropTab ends the terminal of a tab that is being closed.
+func (p *terminalPane) dropTab(tab int64) {
+	if t := p.tabTerminalOf(tab); t.term != nil {
+		t.term.Close()
+	}
+	if tab == p.tab {
+		p.tabTerminal, p.focused = tabTerminal{}, false
+	}
+	delete(p.parked, tab)
+}
+
+// all lists every running terminal, the one in front first.
+func (p terminalPane) all() []*terminal.Terminal {
+	var out []*terminal.Terminal
+	if p.term != nil {
+		out = append(out, p.term)
+	}
+	for _, t := range p.parked {
+		if t.term != nil {
+			out = append(out, t.term)
+		}
+	}
+	return out
 }
 
 // toggleTerminal is the show / hide key: a visible terminal without the
@@ -136,13 +236,25 @@ func (m Model) switchTerminal() (Model, tea.Cmd) {
 	return m.openTerminal()
 }
 
-// terminalBusy names the program running in the terminal, if any; quitting
-// would end it.
+// terminalBusy names what is running in the terminals of all tabs, if
+// anything; quitting would end it.
 func (m Model) terminalBusy() string {
-	if m.terminal.term == nil {
-		return ""
+	var names []string
+	for _, t := range m.terminal.all() {
+		if name := t.Running(); name != "" {
+			names = append(names, name)
+		}
 	}
-	return m.terminal.term.Running()
+	sort.Strings(names)
+	return strings.Join(names, ", ")
+}
+
+// tabBusy names what is running in one tab's terminal.
+func (m Model) tabBusy(idx int) string {
+	if t := m.terminal.tabTerminalOf(m.tabs[idx].ID()).term; t != nil {
+		return t.Running()
+	}
+	return ""
 }
 
 // ── Layout ─────────────────────────────────────────────────────────────

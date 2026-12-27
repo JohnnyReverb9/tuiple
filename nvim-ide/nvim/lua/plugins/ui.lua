@@ -68,12 +68,18 @@ return {
           input = { keys = { ["<Esc>"] = { "close", mode = { "n", "i" } } } },
         } or nil,
         sources = {
-          explorer = { hidden = true },
+          explorer = vim.tbl_extend(
+            "force",
+            { hidden = true },
+            require("config.ide").settings.keys == "jetbrains" and require("config.tree") or {}
+          ),
           files = { hidden = true },
           grep = { hidden = true },
         },
       },
       terminal = { win = { position = "bottom", height = 0.3 } },
+      -- Not in the strip the terminal has.
+      lazygit = { win = { position = "float", width = 0.96, height = 0.94, border = "rounded" } },
     },
   },
 

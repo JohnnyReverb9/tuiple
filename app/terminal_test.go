@@ -118,7 +118,7 @@ func TestTerminalExitClosesPanelAndQuitAsks(t *testing.T) {
 	}
 	m = terminalSend(t, m, tea.KeyMsg{Type: tea.KeyCtrlBackslash})
 	m = terminalSend(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
-	if m.dialogMode != DialogQuit || !strings.Contains(ansi.Strip(m.View()), "sleep is running in the terminal") {
+	if m.dialogMode != DialogQuit || !strings.Contains(ansi.Strip(m.View()), "Running in the terminal: sleep") {
 		t.Fatalf("quit without asking:\n%s", ansi.Strip(m.View()))
 	}
 	m = terminalSend(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
@@ -131,5 +131,109 @@ func TestTerminalExitClosesPanelAndQuitAsks(t *testing.T) {
 	}
 	if _, err := os.Stat(m.currentPath); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Every tab has a terminal of its own: switching shows that tab's, hidden
+// or not, and the others go on working.
+func TestTerminalPerTab(t *testing.T) {
+	m := terminalModel(t)
+	other := t.TempDir()
+	t.Cleanup(func() {
+		for _, term := range m.terminal.all() {
+			term.Close()
+		}
+	})
+	key := func(k tea.KeyMsg) { t.Helper(); m = terminalSend(t, m, k) }
+	toggle := tea.KeyMsg{Type: tea.KeyF12, Alt: true}
+
+	key(toggle)
+	first := m.terminal.term
+	first.Input([]byte("sleep 60\r"))
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(8 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+		}
+	}
+	wait("sleep never started", func() bool { return first.Running() == "sleep" })
+
+	// A new tab, opened with the panel on screen, gets a shell in its folder.
+	next, cmd := m.openTab(other, "")
+	m = next
+	second := m.terminal.term
+	if cmd == nil || second == nil || second == first || !m.terminal.open || m.terminal.focused {
+		t.Fatalf("new tab: open %v, focused %v, same shell %v", m.terminal.open, m.terminal.focused, second == first)
+	}
+	second.Input([]byte("basename \"$PWD\"\r"))
+	name := other[strings.LastIndex(other, "/")+1:]
+	wait("the new shell is not in the tab's folder", func() bool {
+		return strings.Contains(ansi.Strip(second.View(false)), "\n"+name)
+	})
+	if first.Running() != "sleep" {
+		t.Fatal("the first tab's program ended")
+	}
+
+	// Hidden here, shown there: each tab keeps its own state.
+	key(toggle)
+	key(toggle)
+	if m.terminal.open {
+		t.Fatal("not hidden")
+	}
+	m, _ = m.switchTab(0)
+	if m.terminal.term != first || !m.terminal.open {
+		t.Fatal("the first tab's terminal did not come back")
+	}
+	m, _ = m.switchTab(1)
+	if m.terminal.term != second || m.terminal.open {
+		t.Fatal("a hidden terminal came up by itself")
+	}
+
+	// Quitting and closing the tab both ask about the program in the other tab.
+	key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	if m.dialogMode != DialogQuit {
+		t.Fatal("quit without asking")
+	}
+	key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	m, _ = m.closeTab(0)
+	if m.dialogMode != DialogCloseTab || len(m.tabs) != 2 || !strings.Contains(ansi.Strip(m.View()), "sleep") {
+		t.Fatal("closed a busy tab without asking")
+	}
+	key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	if len(m.tabs) != 1 || m.terminal.term != second {
+		t.Fatalf("%d tabs", len(m.tabs))
+	}
+	wait("the closed tab's shell lives on", first.Exited)
+
+	// The shell of a tab in the background may end too.
+	m, _ = m.openTab(t.TempDir(), "")
+	second.Close()
+	wait("no exit", second.Exited)
+	m = terminalSend(t, m, terminalExitedMsg{second})
+	if m, _ = m.switchTab(0); m.terminal.term != nil || m.terminal.open {
+		t.Fatal("an ended shell came back")
+	}
+}
+
+// Output of a tab in the background is not followed; back in front, it is.
+func TestTerminalWaitsAgainAfterTabSwitch(t *testing.T) {
+	m := terminalModel(t)
+	m = terminalSend(t, m, tea.KeyMsg{Type: tea.KeyF12, Alt: true})
+	term := m.terminal.term
+	m, _ = m.openTab(t.TempDir(), "")
+	t.Cleanup(func() {
+		for _, x := range m.terminal.all() {
+			x.Close()
+		}
+	})
+	next, cmd := m.Update(terminalChangedMsg{term})
+	if m = next.(Model); cmd != nil {
+		t.Fatal("a hidden tab keeps the screen busy")
+	}
+	m, _ = m.switchTab(0)
+	if m.terminal.term != term || !m.terminal.waiting {
+		t.Fatal("nobody waits for the output")
 	}
 }

@@ -57,3 +57,5 @@ opt.autowriteall = ide.autosave -- (settings) like the IDE's autosave on switchi
 
 -- Before the first file is read.
 require("config.filetypes").setup()
+-- The folder everything works in.
+require("config.project").setup()

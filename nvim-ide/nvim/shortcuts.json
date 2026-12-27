@@ -1,0 +1,83 @@
+[
+  {"title": "Go to", "side": "left",
+   "items": [
+     {"keys": "Double Shift / ⇧⌘P", "desc": "Search everywhere: files, classes, symbols, actions", "lhs": "<D-P>"},
+     {"keys": "⇧⌘A", "desc": "Find action, with its shortcut", "lhs": "<D-A>"},
+     {"keys": "⇧⌘O", "desc": "Go to file", "lhs": "<D-O>"},
+     {"keys": "⌘O / ⌥⌘O", "desc": "Go to class / symbol", "lhs": "<D-o>"},
+     {"keys": "⌘E", "desc": "Recent files", "lhs": "<D-e>"},
+     {"keys": "⌘L", "desc": "Go to line", "lhs": "<D-l>", "only": "jetbrains"},
+     {"keys": "⌘F12 / ⌥7", "desc": "File structure / Structure panel", "lhs": "<D-F12>"},
+     {"keys": "⌘[ / ⌘]", "desc": "Back / forward", "lhs": "<D-[>"},
+     {"keys": "⇧⌘[ / ⇧⌘]", "desc": "Previous / next editor tab", "lhs": "<S-D-[>", "only": "jetbrains"},
+     {"keys": "⌘W", "desc": "Close the file; the last one closes Neovim", "lhs": "<D-w>", "only": "jetbrains"}
+   ]},
+  {"title": "Windows", "side": "left",
+   "items": [
+     {"keys": "⌘1 / ⌥1", "desc": "Project tree: open, move to it, close", "lhs": "<M-1>"},
+     {"keys": "⌘9 / ⌘K / ⌥9", "desc": "Git: changes, commit, branches, log", "lhs": "<M-9>"},
+     {"keys": "⌥F12", "desc": "Terminal", "lhs": "<M-F12>"},
+     {"keys": "⇧F1", "desc": "This list", "lhs": "<S-F1>"}
+   ]},
+  {"title": "Project tree", "side": "left", "only": "jetbrains",
+   "items": [
+     {"keys": "type", "desc": "Search for a file"},
+     {"keys": "Enter / 2× click", "desc": "Open"},
+     {"keys": "← / →", "desc": "Close / open a folder"},
+     {"keys": "⌘N", "desc": "New file; a name ending in / makes a folder"},
+     {"keys": "⇧F6 / F5 / F6", "desc": "Rename / copy / move"},
+     {"keys": "Delete / ⌘⌫", "desc": "Move to the Trash (asks first)"},
+     {"keys": "⌘C", "desc": "Copy the path"},
+     {"keys": "Esc", "desc": "Back to the text"}
+   ]},
+  {"title": "Find and replace", "side": "left",
+   "items": [
+     {"keys": "⌘F / ⌘R", "desc": "Find / replace in the file", "lhs": "<D-f>"},
+     {"keys": "⌘G / ⇧⌘G", "desc": "Next / previous occurrence", "lhs": "<D-g>", "only": "jetbrains"},
+     {"keys": "⇧⌘F / ⇧⌘R", "desc": "Find / replace in the project", "lhs": "<D-F>"}
+   ]},
+  {"title": "Git", "side": "left", "only": "jetbrains",
+   "items": [
+     {"keys": "⌘T", "desc": "Update project (git pull)", "lhs": "<D-t>", "only": "jetbrains"},
+     {"keys": "⇧⌘K", "desc": "Push, after showing the commits", "lhs": "<S-D-k>", "only": "jetbrains"}
+   ]},
+  {"title": "Code", "side": "right",
+   "items": [
+     {"keys": "⌘B / Ctrl+click", "desc": "Go to declaration", "lhs": "<D-b>"},
+     {"keys": "⌥⌘B / ⇧⌘B", "desc": "Go to implementation / type", "lhs": "<M-D-b>"},
+     {"keys": "⌥F7", "desc": "Find usages", "lhs": "<M-F7>"},
+     {"keys": "F1 / ⌘P", "desc": "Documentation / parameters", "lhs": "<F1>"},
+     {"keys": "F2 / ⇧F2", "desc": "Next / previous problem", "lhs": "<F2>"},
+     {"keys": "⌥Enter", "desc": "Intention actions, quick fix", "lhs": "<M-CR>"},
+     {"keys": "⌘N", "desc": "Generate", "lhs": "<D-n>", "only": "jetbrains"},
+     {"keys": "⇧F6", "desc": "Rename", "lhs": "<S-F6>"},
+     {"keys": "⌥⌘L", "desc": "Reformat code", "lhs": "<M-D-l>"},
+     {"keys": "⌃⌥O", "desc": "Optimize imports", "lhs": "<M-C-O>"}
+   ]},
+  {"title": "Completion", "side": "right",
+   "items": [
+     {"keys": "Tab", "desc": "Accept; the grey line too, when there is one"},
+     {"keys": "⌥→", "desc": "Accept one word of the grey line", "only": "jetbrains"},
+     {"keys": "Ctrl+Space", "desc": "Open the list / documentation"},
+     {"keys": "⌘J", "desc": "Live templates"}
+   ]},
+  {"title": "Editing", "side": "right",
+   "items": [
+     {"keys": "⌘C / ⌘X / ⌘V", "desc": "Copy / cut / paste; the line, without a selection", "lhs": "<D-c>", "only": "jetbrains"},
+     {"keys": "⌘Z / ⇧⌘Z", "desc": "Undo / redo", "lhs": "<D-z>"},
+     {"keys": "⌘S", "desc": "Save all", "lhs": "<D-s>"},
+     {"keys": "⌘D / ⌘⌫", "desc": "Duplicate / delete the line", "lhs": "<D-d>"},
+     {"keys": "⌘/", "desc": "Comment", "lhs": "<D-/>"},
+     {"keys": "⇧⌘↑ / ⇧⌘↓", "desc": "Move the line", "lhs": "<S-D-Up>"},
+     {"keys": "⌥↑ / ⌥↓", "desc": "Extend / shrink the selection", "lhs": "<M-Up>"},
+     {"keys": "⌥← → / ⌘← →", "desc": "By word / to the edge; with ⇧ selects", "only": "jetbrains"},
+     {"keys": "⌘A", "desc": "Select all", "lhs": "<D-a>"},
+     {"keys": "⇧⌘C", "desc": "Copy the file's path", "lhs": "<S-D-c>", "only": "jetbrains"}
+   ]},
+  {"title": "Debugger", "side": "right",
+   "items": [
+     {"keys": "⌘F8", "desc": "Toggle a breakpoint", "lhs": "<D-F8>"},
+     {"keys": "F5 / F9", "desc": "Start / resume", "lhs": "<F5>"},
+     {"keys": "F8 / F7 / ⇧F8", "desc": "Step over / into / out", "lhs": "<F8>"}
+   ]}
+]

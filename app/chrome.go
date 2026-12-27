@@ -308,9 +308,12 @@ func (m Model) renderPrompt() string {
 		if len(running) == 1 {
 			what = running[0].Title + " is still running"
 		} else if len(running) == 0 {
-			what = m.terminalBusy() + " is running in the terminal"
+			what = "Running in the terminal: " + m.terminalBusy()
 		}
 		return finish(label("Quit", theme.AccentRed), bar.Render(what+". Stop and quit?"), yesNo)
+	case DialogCloseTab:
+		return finish(label("Close tab", theme.AccentRed),
+			bar.Render("Running in its terminal: "+m.tabBusy(m.closingTab)+". Stop and close?"), yesNo)
 	case DialogDelete:
 		what := m.opEntries[0].Name
 		if len(m.opEntries) > 1 {

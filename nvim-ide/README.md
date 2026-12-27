@@ -210,7 +210,11 @@ brew install llama.cpp
 then set **Whole-line suggestions** to *local* on tuiple's Neovim tab (`"inline_ai":
 "local"`). The first start downloads the model, about 1.6 GB; `inline_model` names
 another one from Hugging Face. The server listens on port 8012 of this machine only
-(`$NVIM_IDE_LLAMA_PORT`).
+(`$NVIM_IDE_LLAMA_PORT`) and turns web pages away.
+
+Neovim starts the server and ends it on exit; several Neovims share one. After five
+minutes without a suggestion (`$NVIM_IDE_LLAMA_IDLE`, in seconds) it frees the model's
+memory, and typing loads the model again.
 
 ## PhpStorm keys
 
@@ -223,9 +227,10 @@ another one from Hugging Face. The server listens on port 8012 of this machine o
 | `Cmd+E` | recent files |
 | `Cmd+Shift+A` | find action (all commands) |
 | `Cmd+F12` / `Option+7` | file structure / Structure panel |
-| `Option+1` | project tree |
+| `Option+1`, `Cmd+1` | project tree: open it, move to it, close it |
 | `Option+F12` | terminal |
-| `Option+9` | git (lazygit) |
+| `Option+9`, `Cmd+9` | git (lazygit) |
+| `Shift+F1` | every shortcut, searchable; also on tuiple's `?` screen |
 | `Cmd+[` `Cmd+]`, `Cmd+Option+←/→` | back / forward |
 | `Cmd+F` / `Cmd+Shift+F` | find in file / in path |
 | `Cmd+R` / `Cmd+Shift+R` | replace in file / in path |
@@ -248,6 +253,16 @@ another one from Hugging Face. The server listens on port 8012 of this machine o
 | `F5` / `F9` | debug: start / resume |
 | `F8` / `F7` / `Shift+F8` | step over / into / out |
 | `Cmd+F8` | toggle breakpoint |
+
+**The project** is the repository of the file you open, wherever Neovim was started from:
+the tree, git, the terminal and every search work in it, and opening a file of another
+project moves them there. Without a repository it is the folder with `go.mod`,
+`composer.json`, `package.json` and the like.
+
+**In the tree**, with JetBrains keys: type to search, `Enter` or a double click opens,
+`←` / `→` close and open a folder, `Esc` goes back to the text, `Cmd+N` new file (a name
+ending in `/` makes a folder), `Shift+F6` rename, `F5` copy, `F6` move, `Delete` or
+`Cmd+Backspace` to the Trash, `Cmd+C` copy the path.
 
 On a Mac the F-keys need `Fn` unless "Use F1, F2, etc. keys as standard function keys" is on.
 
