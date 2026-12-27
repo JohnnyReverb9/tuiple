@@ -155,14 +155,15 @@ a player with seeking and metadata. `chafa` gives you a full-quality image view,
 `bookokrat` opens e-books, and `S` drops you into a full-screen shell in the
 current directory and picks you back up when you exit.
 
-`Option+F12` opens a terminal under the files, as in an IDE: a real one, with
-your shell, colours, the mouse, and full-screen programs such as `nvim` or `htop`
-inside. It starts in the current directory and keeps running while hidden, so a
-dev server or a test run can stay there while you browse. Every tab has its own:
-switching tabs brings that tab's terminal, and the others go on working. `Cmd+J` (or
-`Ctrl+\`) moves the focus between the files and the terminal — or click; every other key goes to the
-shell. The wheel scrolls back, dragging the title changes the height, `exit`
-closes it, and quitting asks first while something runs in it.
+`Cmd+J` (or `Option+F12`) opens a terminal under the files, as in an IDE: a real
+one, with your shell, colours, the mouse, and full-screen programs such as
+`nvim` or `htop` inside. It starts in the current directory and keeps running
+while hidden, so a dev server or a test run can stay there while you browse.
+Every tab has its own: switching tabs brings that tab's terminal, and the others
+go on working. `Cmd+J` again hides it; `Cmd+Shift+J` (or `Ctrl+\`, or a click)
+goes between the files and the terminal and leaves it on screen; every other key
+goes to the shell. The wheel scrolls back, dragging the title changes the
+height, `exit` closes it, and quitting asks first while something runs in it.
 
 Inside a git repository the list gains status markers, the status bar shows the
 branch, and `Cmd+9` (or `Ctrl+G`) opens a panel for staging, committing (`Ctrl+A` there amends the last
@@ -331,8 +332,8 @@ Search, view, system
 | `l` `-` `=` `_` `+` | Audio: play-pause, seek ±5s, seek ±30s |
 | `B` / `V` | Show or hide the sidebar / the preview |
 | `Cmd+R`, `Ctrl+R` | Run a project command |
-| `Option+F12` | Show / hide the terminal under the files |
-| `Cmd+J`, `Ctrl+\` | Between the files and the terminal |
+| `Cmd+J`, `Option+F12` | Show / hide the terminal under the files |
+| `Cmd+Shift+J`, `Ctrl+\` | Between the files and the terminal |
 | `S` | Shell here, full screen |
 | `,` | Settings |
 | `&` | Background tasks (copies, archives, pushes…) |

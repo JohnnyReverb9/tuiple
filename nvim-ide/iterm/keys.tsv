@@ -25,7 +25,10 @@
 0x62-0x180000	[98;11u	redisplay	Cmd+Option+B  go to implementation
 0x6c-0x180000	[108;11u	redisplay	Cmd+Option+L  reformat code
 0x64-0x100000	[100;9u	redisplay	Cmd+D  duplicate line
-0x6a-0x100000	[106;9u	redisplay	Cmd+J  live templates (snippets)
+0x6a-0x100000	[106;9u	redisplay	Cmd+J  terminal
+0x4a-0x120000	[106;10u	redisplay	Cmd+Shift+J  between the files and the terminal (tuiple)
+0x6a-0x120000	[106;10u	redisplay	Cmd+Shift+J  between the files and the terminal (tuiple)
+0x6a-0x180000	[106;11u	redisplay	Cmd+Option+J  live templates (snippets)
 0x70-0x100000	[112;9u	redisplay	Cmd+P  parameter info
 0x50-0x120000	[112;10u	redisplay	Cmd+Shift+P  search everywhere
 0x70-0x120000	[112;10u	redisplay	Cmd+Shift+P  search everywhere

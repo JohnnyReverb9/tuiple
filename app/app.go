@@ -281,7 +281,7 @@ type Model struct {
 	// tagsPopup sets Finder tags (#).
 	tagsPopup tagsPopup
 
-	// terminal is the shell under the files (Option+F12).
+	// terminal is the shell under the files (Cmd+J).
 	terminal terminalPane
 
 	// watcher reports changes to the shown directories the moment they

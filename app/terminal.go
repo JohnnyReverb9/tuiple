@@ -336,7 +336,7 @@ func terminalEscapes() [][]byte {
 }
 
 // keySequences is what a terminal sends for a key name: Ctrl+letter and
-// the like, Cmd+key as the iTerm2 profile spells it, Option+key, and
+// the like, Cmd+key and Cmd+Shift+key as the iTerm2 profile spells it, Option+key, and
 // function keys with or without Option.
 func keySequences(name string) [][]byte {
 	functionKeys := map[string]string{
@@ -345,6 +345,9 @@ func keySequences(name string) [][]byte {
 	}
 	if c, ok := strings.CutPrefix(name, "ctrl+"); ok && len(c) == 1 {
 		return [][]byte{{c[0] & 0x1f}, fmt.Appendf(nil, "\x1b[%d;5u", c[0])}
+	}
+	if c, ok := strings.CutPrefix(name, "cmd+shift+"); ok && len(c) == 1 {
+		return [][]byte{fmt.Appendf(nil, "\x1b[%d;10u", c[0])}
 	}
 	if c, ok := strings.CutPrefix(name, "cmd+"); ok && len(c) == 1 {
 		return [][]byte{fmt.Appendf(nil, "\x1b[%d;9u", c[0])}
@@ -383,7 +386,7 @@ func (m Model) renderTerminal() string {
 	if n := m.terminal.term.Scrolled(); n > 0 {
 		hint = fmt.Sprintf(" ↑ %d lines ", n)
 	} else if m.terminal.focused {
-		hint = " " + terminalKey(keys.TerminalFocus, "files") + "  ·  " + terminalKey(keys.Terminal, "hide") + " "
+		hint = " " + terminalKey(keys.Terminal, "hide") + "  ·  " + terminalKey(keys.TerminalFocus, "files") + " "
 	}
 	right := theme.Dim.Render(hint) + theme.Dim.Render(" "+terminalClose+" ")
 
@@ -395,7 +398,7 @@ func (m Model) renderTerminal() string {
 		m.terminal.term.View(m.terminal.focused && !m.modalActive())
 }
 
-// terminalKey is "⌘J files": the first key of an action and what for.
+// terminalKey is "⌘J hide": the first key of an action and what for.
 func terminalKey(action keys.Action, what string) string {
 	for _, b := range keys.All() {
 		if b.Action == action && len(b.Keys) > 0 {

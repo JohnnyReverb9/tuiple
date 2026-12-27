@@ -4,7 +4,7 @@
 --   * Enter accepts only after you picked an item with the arrows,
 --     so a plain Enter at the end of a word is still just a new line
 --     (settings.json enter_accepts: "after_arrows" | "always" | "never")
---   * Ctrl+Space / Cmd+J open the list (Cmd+J: snippets only, "live templates")
+--   * Ctrl+Space / Cmd+Option+J open the list (the latter: snippets only, "live templates")
 
 local ide = require("config.ide").settings
 
@@ -61,7 +61,7 @@ return {
         ["<C-n>"] = { select(1), "show" },
         ["<C-p>"] = { select(-1), "show" },
         ["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
-        ["<D-j>"] = {
+        ["<M-D-j>"] = {
           function(cmp)
             return cmp.show({ providers = { "snippets" } })
           end,

@@ -49,7 +49,9 @@ end, { desc = "File structure" })
 map(n, "<M-7>", "<Cmd>Outline<CR>", { desc = "Structure panel" })
 local project = require("config.project")
 map({ n, "t" }, "<M-1>", project.tree, { desc = "Project tree" })
-map({ n, "t" }, "<M-F12>", project.terminal, { desc = "Terminal" })
+for _, lhs in ipairs({ "<D-j>", "<M-F12>" }) do
+  map({ n, i, "x", "t" }, lhs, project.terminal, { desc = "Terminal" })
+end
 map({ n, "t" }, "<M-9>", project.lazygit, { desc = "Git (lazygit)" })
 
 map(niv, "<S-F1>", function()

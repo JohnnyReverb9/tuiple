@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -235,5 +236,22 @@ func TestTerminalWaitsAgainAfterTabSwitch(t *testing.T) {
 	m, _ = m.switchTab(0)
 	if m.terminal.term != term || !m.terminal.waiting {
 		t.Fatal("nobody waits for the output")
+	}
+}
+
+// Every key that leads out of the terminal is recognised on the wire as
+// iTerm2 sends it; one that is not would be typed into the shell instead.
+func TestKeysOutOfTheTerminal(t *testing.T) {
+	var got []string
+	for _, seq := range terminalEscapes() {
+		got = append(got, string(seq))
+	}
+	for name, seq := range map[string]string{
+		"Cmd+J": "\x1b[106;9u", "Cmd+Shift+J": "\x1b[106;10u",
+		"Option+F12": "\x1b[24;3~", "Ctrl+\\": "\x1c",
+	} {
+		if !slices.Contains(got, seq) {
+			t.Errorf("%s (%q) goes to the shell", name, seq)
+		}
 	}
 }

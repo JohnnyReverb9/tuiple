@@ -117,12 +117,18 @@ end
 
 -- Windows ---------------------------------------------------------------------------
 
--- Cmd+1: opens the tree, or moves to it, or closes it when already there.
-function M.tree()
+-- Hides lazygit, which covers the rest; true when it was there.
+local function uncover()
   local covered = vim.bo.buftype == "terminal" and vim.api.nvim_win_get_config(0).relative ~= ""
   if covered then
-    vim.cmd.hide() -- lazygit, which leaves the cursor in the tree if it came from there
+    vim.cmd.hide()
   end
+  return covered
+end
+
+-- Cmd+1: opens the tree, or moves to it, or closes it when already there.
+function M.tree()
+  local covered = uncover() -- the cursor is in the tree now if it came from there
   local tree = Snacks.picker.get({ source = "explorer" })[1]
   if not tree then
     Snacks.explorer({ cwd = M.root() })
@@ -155,8 +161,17 @@ function M.lazygit()
   end)
 end
 
+-- Cmd+J: the same for the terminal; hidden, it goes on running.
 function M.terminal()
-  Snacks.terminal(nil, { cwd = M.root() })
+  local covered = uncover()
+  local opts = { cwd = M.root(), count = 1 }
+  local term = Snacks.terminal.get(nil, vim.tbl_extend("error", opts, { create = false }))
+  if term and term:valid() and (covered or vim.api.nvim_get_current_win() ~= term.win) then
+    term:focus()
+    vim.cmd.startinsert()
+  else
+    Snacks.terminal.toggle(nil, opts)
+  end
 end
 
 return M

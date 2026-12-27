@@ -197,7 +197,7 @@ such script would; it keeps none of them and is short enough to read:
 | `Enter` | accept, **only after you picked an item with the arrows**; otherwise just a new line |
 | `Esc` | close the menu and leave insert mode in one press |
 | `Ctrl+Space` | open the menu / documentation |
-| `Cmd+J` | snippets (live templates) |
+| `Cmd+Option+J` | snippets (live templates) |
 | `Cmd+P` / `Ctrl+K` | parameter info |
 | `Ctrl+B` / `Ctrl+F` | scroll documentation |
 
@@ -230,7 +230,7 @@ memory, and typing loads the model again.
 | `Cmd+Shift+A` | find action (all commands) |
 | `Cmd+F12` / `Option+7` | file structure / Structure panel |
 | `Option+1`, `Cmd+1` | project tree: open it, move to it, close it; its open folders are remembered for each project |
-| `Option+F12` | terminal |
+| `Cmd+J`, `Option+F12` | terminal: open it, move to it, hide it |
 | `Option+9`, `Cmd+9` | git (lazygit) |
 | `Shift+F1` | every shortcut, searchable; also on tuiple's `?` screen |
 | `Cmd+[` `Cmd+]`, `Cmd+Option+←/→` | back / forward |

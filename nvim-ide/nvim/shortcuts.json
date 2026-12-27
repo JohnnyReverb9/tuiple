@@ -16,7 +16,7 @@
    "items": [
      {"keys": "⌘1 / ⌥1", "desc": "Project tree: open, move to it, close", "lhs": "<M-1>"},
      {"keys": "⌘9 / ⌘K / ⌥9", "desc": "Git: changes, commit, branches, log", "lhs": "<M-9>"},
-     {"keys": "⌥F12", "desc": "Terminal", "lhs": "<M-F12>"},
+     {"keys": "⌘J / ⌥F12", "desc": "Terminal: open, move to it, hide", "lhs": "<D-j>"},
      {"keys": "⇧F1", "desc": "This list", "lhs": "<S-F1>"}
    ]},
   {"title": "Project tree", "side": "left", "only": "jetbrains",
@@ -60,7 +60,7 @@
      {"keys": "Tab", "desc": "Accept; the grey line too, when there is one"},
      {"keys": "⌥→", "desc": "Accept one word of the grey line", "only": "jetbrains"},
      {"keys": "Ctrl+Space", "desc": "Open the list / documentation"},
-     {"keys": "⌘J", "desc": "Live templates"}
+     {"keys": "⌥⌘J", "desc": "Live templates"}
    ]},
   {"title": "Editing", "side": "right",
    "items": [
